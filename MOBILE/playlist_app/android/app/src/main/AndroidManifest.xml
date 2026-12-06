@@ -7,7 +7,10 @@
     <application
         android:label="Rosewax"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
+        <!-- usesCleartextTraffic : la synchro parle en HTTP avec Rosewax sur le PC,
+             dans le réseau Wi-Fi local (pas de HTTPS possible sans certificat). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
