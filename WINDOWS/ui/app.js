@@ -47,6 +47,8 @@ const I18N = {
     "lib.empty": "Aucune playlist téléchargée pour l’instant.",
     "lib.tracks": "{n} titres · {size}", "lib.play": "Tout lire", "lib.delete": "Supprimer",
     "lib.confirm": "Supprimer la playlist « {name} » et ses fichiers ?", "lib.deleted": "Playlist supprimée",
+    "lib.covers": "Ajouter les pochettes ({n})", "lib.coversTip": "{n} titre(s) sans pochette : les retrouver sur YouTube Music",
+    "job.coversSub": "Pochettes manquantes", "job.coversDone": "{done} pochette(s) ajoutée(s) · {fail} introuvable(s)",
     "sync.kicker": "Synchro téléphone", "sync.title": "Envoyez vos playlists sur Android",
     "sync.lead": "Le téléphone et l’ordinateur doivent être connectés au même réseau Wi-Fi. Rien ne passe par Internet.",
     "sync.ready": "Prêt à recevoir le téléphone", "sync.addr": "Adresse de cet ordinateur", "sync.copy": "Copier l’adresse",
@@ -113,6 +115,8 @@ const I18N = {
     "lib.empty": "No playlist downloaded yet.",
     "lib.tracks": "{n} tracks · {size}", "lib.play": "Play all", "lib.delete": "Delete",
     "lib.confirm": "Delete the playlist “{name}” and its files?", "lib.deleted": "Playlist deleted",
+    "lib.covers": "Add cover art ({n})", "lib.coversTip": "{n} track(s) without cover art: find them on YouTube Music",
+    "job.coversSub": "Missing cover art", "job.coversDone": "{done} cover(s) added · {fail} not found",
     "sync.kicker": "Phone sync", "sync.title": "Send your playlists to Android",
     "sync.lead": "Your phone and computer must be on the same Wi-Fi network. Nothing goes through the Internet.",
     "sync.ready": "Ready for your phone", "sync.addr": "This computer’s address", "sync.copy": "Copy address",
@@ -259,18 +263,23 @@ function renderJob() {
   if (!job) { card.hidden = true; $("#side-job").hidden = true; updateStartButtons(); return; }
   // La carte suit l'écran d'où la tâche a été lancée (lien ou Excel).
   const host = $(`#view-${jobView}`);
-  if (card.parentElement !== host) host.appendChild(card);
+  if (card.parentElement !== host) {
+    // Bibliothèque : au-dessus des playlists, pour rester visible.
+    if (jobView === "library") host.insertBefore(card, host.querySelector(".lib"));
+    else host.appendChild(card);
+  }
   card.hidden = false;
 
+  const covers = job.kind === "covers";
   const doneN = job.ok + job.failed;
   const pct = job.total ? Math.round((doneN / job.total) * 100) : 0;
   $("#job-title").textContent = job.name || t("job.reading");
-  $("#job-sub").textContent = t("job.sub", { svc: job.service_name });
+  $("#job-sub").textContent = covers ? t("job.coversSub") : t("job.sub", { svc: job.service_name });
   $("#job-bar").style.width = `${job.status === "preparing" ? 4 : pct}%`;
   $("#job-stats").textContent =
     job.status === "preparing" ? t("job.reading")
     : running(job) ? t("job.stats", { done: doneN, total: job.total, fail: job.failed, eta: fmtEta(job) })
-    : t("job.doneStats", { done: job.ok, fail: job.failed });
+    : t(covers ? "job.coversDone" : "job.doneStats", { done: job.ok, fail: job.failed });
 
   const msg = $("#job-msg");
   const finished = !running(job);
@@ -330,7 +339,7 @@ async function poll() {
   if (running(job)) pollTimer = setTimeout(poll, 700);
   else {
     loadHistory();
-    if (job.kind === "mp3") loadLibrary();
+    loadLibrary();
     if (wasRunning) chime();
   }
 }
@@ -395,6 +404,7 @@ function updateStartButtons() {
   const busy = running(job);
   $("#xl-start").disabled = busy || !xlData || !$("#xl-name").value.trim();
   $("#start").disabled = busy;
+  if ($("#get-covers")) $("#get-covers").disabled = busy;
 }
 drop.addEventListener("click", () => $("#xl-file").click());
 drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#xl-file").click(); } });
@@ -461,6 +471,7 @@ function renderLibrary() {
   const pl = library.find(p => p.name === current);
   const tracks = pl.tracks.map(tr => ({ ...tr, pl: pl.name }));
   const dur = tracks.reduce((s, x) => s + (x.duration || 0), 0);
+  const noCover = tracks.filter(x => !x.cover).length;
   $("#pl-detail").innerHTML = `<div class="card">
     <div class="pl-head">
       <div class="cover big">${artHtml(tracks.find(x => x.cover) || tracks[0])}</div>
@@ -468,9 +479,13 @@ function renderLibrary() {
         <div class="muted" style="font-size:14px">${t("lib.tracks", { n: pl.tracks.length, size: dur ? t("lib.duration", { m: Math.round(dur / 60) }) : fmtSize(pl.tracks.reduce((s, x) => s + x.size, 0)) })}</div>
         <div class="pl-actions"><button class="btn btn-primary btn-sm" id="play-all"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${t("lib.play")}</button>
         <button class="btn btn-ghost btn-sm" id="shuffle-all">${t("lib.shuffle")}</button>
+        ${noCover ? `<button class="btn btn-ghost btn-sm" id="get-covers" title="${esc(t("lib.coversTip", { n: noCover }))}">${t("lib.covers", { n: noCover })}</button>` : ""}
         <button class="btn btn-danger btn-sm" id="del-pl">${t("lib.delete")}</button></div></div>
     </div>
     <div class="list">${tracks.map((tr, k) => trackRow(tr, k, `data-k="${k}"`)).join("")}</div></div>`;
+  $("#get-covers")?.addEventListener("click", () =>
+    startJob(() => api(`/api/library/${encodeURIComponent(pl.name)}/covers`, { method: "POST" }), "library"));
+  updateStartButtons();
   $("#play-all").addEventListener("click", () => { if (shuffle) toggleShuffle(); playFrom(pl, 0); });
   $("#shuffle-all").addEventListener("click", () => {
     if (!shuffle) { shuffle = true; store.set("shuffle", "1"); }

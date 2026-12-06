@@ -88,11 +88,7 @@ a { color: var(--rose); }
 
 /* ---------- Barre latérale ---------- */
 .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; padding: 0 10px 22px; }
-.logo-mark {
-  width: 34px; height: 34px; border-radius: 10px; background: var(--grad);
-  display: grid; place-items: center; color: #17171C; flex: none;
-}
-.logo-mark svg { width: 19px; height: 19px; }
+.logo-mark { width: 34px; height: 34px; flex: none; object-fit: contain; }
 .nav-item {
   display: flex; align-items: center; gap: 12px;
   padding: 11px 12px; border-radius: 12px; border: 0; background: none;
@@ -222,6 +218,7 @@ button.card:focus-visible { outline: 2px solid var(--rose); outline-offset: 3px;
 
 /* ---------- Suivi de téléchargement ---------- */
 .job { margin-top: 28px; }
+#view-library > .job { margin: 0 0 22px; }
 .job-head { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
 .job-head .grow { flex: 1; min-width: 0; }
 .bar { height: 8px; border-radius: 999px; background: var(--bg-3); overflow: hidden; }
@@ -254,7 +251,8 @@ details.log pre { margin: 10px 0 0; max-height: 180px; overflow: auto; padding: 
 .cover.big svg { width: 46px; height: 46px; }
 .pl-head { display: flex; gap: 22px; align-items: flex-end; margin-bottom: 22px; }
 .pl-head h2 { font-size: 28px; margin: 4px 0 6px; letter-spacing: -.02em; }
-.pl-actions { display: flex; gap: 10px; margin-top: 14px; }
+.pl-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.lib > #pl-detail { min-width: 0; }
 .track { cursor: pointer; }
 .track .num { width: 26px; text-align: right; color: var(--muted); font-size: 13px; flex: none; font-variant-numeric: tabular-nums; }
 .track.playing .title { color: var(--rose-text, var(--rose)); }

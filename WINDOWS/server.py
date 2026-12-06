@@ -219,7 +219,7 @@ async def _download_task(job_id: str, url: str, playlist_name: str):
 def manifest():
     data = {
         "name": "Rosewax",
-        "short_name": "Playlist",
+        "short_name": "Rosewax",
         "start_url": "/",
         "display": "standalone",
         "background_color": "#17171C",
@@ -301,6 +301,7 @@ HTML = r"""<!DOCTYPE html>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Playlist">
 <link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <title>Rosewax</title>
 <style>
@@ -657,6 +658,15 @@ def stop_job(job_id: str):
 @app.post("/api/jobs/{job_id}/retry", dependencies=_desktop)
 def retry_job(job_id: str):
     return _start(jobs.retry_failed, job_id)
+
+
+@app.post("/api/library/{playlist_name}/covers", dependencies=_desktop)
+def fetch_covers(playlist_name: str):
+    """Ajoute les pochettes manquantes d'une playlist (téléchargée avant cette fonction)."""
+    folder = _inside_music_dir(playlist_name)
+    if not folder.is_dir():
+        raise HTTPException(status_code=404, detail="Playlist introuvable.")
+    return _start(jobs.start_covers_job, folder)
 
 
 class OpenRequest(BaseModel):
