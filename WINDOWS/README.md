@@ -52,6 +52,11 @@ All downloaded playlists, with a built-in player (play, next, previous, volume) 
 - The Sync screen shows the computer's address and a QR code that opens the web player on the phone.
 - Desktop commands (downloads, opening folders) are only accepted from the computer itself.
 
+### 🌐 Languages
+Both apps are available in **English** and **French**.
+- **Windows**: open **Settings → Language** and choose **Français** or **English**.
+- **Android**: the app follows the phone's language on first launch (French if the phone is in French, English otherwise). To change it, open **Settings → Appearance → Language** and tap **FR** or **EN**. The choice is remembered.
+
 ---
 
 ## Interface
