@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 
+/// Présentation au premier lancement (3 écrans).
 class OnboardingPage extends StatefulWidget {
   final VoidCallback onDone;
   const OnboardingPage({super.key, required this.onDone});
@@ -14,45 +17,16 @@ class OnboardingPage extends StatefulWidget {
 class _OnboardingPageState extends State<OnboardingPage> {
   final _controller = PageController();
   int _page = 0;
-
-  final _pages = const [
-    _OnboardStep(
-      icon: Icons.music_note,
-      color: kAccentRose,
-      title: 'Bienvenue !',
-      body: 'Rosewax récupère tes playlists sur ton ordinateur et te permet de les écouter hors-ligne sur ton téléphone.',
-    ),
-    _OnboardStep(
-      icon: Icons.computer,
-      color: kAccentSilver,
-      title: 'Installe le serveur bureau',
-      body: 'Télécharge et lance le serveur desktop sur ton PC ou Mac. Il s\'occupe de télécharger la musique depuis YouTube.',
-      hasGithubButton: true,
-    ),
-    _OnboardStep(
-      icon: Icons.wifi,
-      color: kAccentMauve,
-      title: 'Même réseau Wi-Fi',
-      body: 'Connecte ton téléphone et ton ordinateur au même réseau Wi-Fi. Le serveur bureau doit être lancé.',
-    ),
-    _OnboardStep(
-      icon: Icons.sync,
-      color: kAccentRose,
-      title: 'Synchronise ta musique',
-      body: 'Dans la bibliothèque, appuie sur "Sync bureau". L\'app détecte automatiquement ton PC et transfère les playlists.',
-    ),
-  ];
+  static const _count = 3;
 
   Future<void> _finish() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('onboarding_done', true);
+    (await SharedPreferences.getInstance()).setBool('onboarding_done', true);
     widget.onDone();
   }
 
   void _next() {
-    if (_page < _pages.length - 1) {
-      _controller.nextPage(
-          duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+    if (_page < _count - 1) {
+      _controller.nextPage(duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
     } else {
       _finish();
     }
@@ -66,132 +40,129 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isLast = _page == _pages.length - 1;
+    final loc = context.watch<AppLocalizations>();
+    final isLast = _page == _count - 1;
+    final accent = context.isDark ? kAccentRose : kAccentMauve;
+
+    final steps = [
+      _Step(
+        art: Image.asset('assets/illustration.png', width: 240, height: 240),
+        title: loc.t('onb1_title'),
+        body: loc.t('onb1_body'),
+      ),
+      _Step(
+        art: _IconArt(icon: Icons.laptop_windows_rounded, color: kAccentSilver),
+        title: loc.t('onb2_title'),
+        body: loc.t('onb2_body'),
+        action: OutlinedButton.icon(
+          onPressed: () => launchUrl(Uri.parse('https://rosewax.fr'),
+              mode: LaunchMode.externalApplication),
+          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+          label: Text(loc.t('onb2_cta')),
+          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 22)),
+        ),
+      ),
+      _Step(
+        art: _IconArt(icon: Icons.wifi_rounded, color: accent),
+        title: loc.t('onb3_title'),
+        body: loc.t('onb3_body'),
+      ),
+    ];
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.topRight,
+        child: Column(children: [
+          Align(
+            alignment: Alignment.topRight,
+            child: AnimatedOpacity(
+              opacity: isLast ? 0 : 1,
+              duration: const Duration(milliseconds: 200),
               child: TextButton(
-                onPressed: _finish,
-                child: Text('Passer',
-                    style: TextStyle(color: Colors.grey.shade500, fontSize: 14)),
+                onPressed: isLast ? null : _finish,
+                child: Text(loc.t('onb_skip'), style: TextStyle(color: context.muted)),
               ),
             ),
-            Expanded(
-              child: PageView.builder(
-                controller: _controller,
-                itemCount: _pages.length,
-                onPageChanged: (i) => setState(() => _page = i),
-                itemBuilder: (_, i) => _pages[i],
-              ),
+          ),
+          Expanded(
+            child: PageView(
+              controller: _controller,
+              onPageChanged: (i) => setState(() => _page = i),
+              children: steps,
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(
-                _pages.length,
-                (i) => AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: i == _page ? 20 : 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: i == _page ? kAccentRose : Colors.grey.shade400,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(
+              _count,
+              (i) => AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                width: i == _page ? 22 : 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: i == _page ? kAccentRose : context.line,
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
             ),
-            const SizedBox(height: 24),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _next,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: kAccentRose,
-                    foregroundColor: kOnAccent,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                    textStyle: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.bold),
-                  ),
-                  child: Text(isLast ? 'C\'est parti !' : 'Suivant'),
-                ),
+          ),
+          const SizedBox(height: 26),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _next,
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 54)),
+                child: Text(loc.t(isLast ? 'onb_start' : 'onb_next')),
               ),
             ),
-            const SizedBox(height: 32),
-          ],
-        ),
+          ),
+          const SizedBox(height: 28),
+        ]),
       ),
     );
   }
 }
 
-class _OnboardStep extends StatelessWidget {
-  final IconData icon;
-  final Color    color;
-  final String   title;
-  final String   body;
-  final bool     hasGithubButton;
-
-  const _OnboardStep({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.body,
-    this.hasGithubButton = false,
-  });
+class _Step extends StatelessWidget {
+  final Widget art;
+  final String title;
+  final String body;
+  final Widget? action;
+  const _Step({required this.art, required this.title, required this.body, this.action});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 100,
-            height: 100,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 52, color: color),
-          ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: MediaQuery.sizeOf(context).height * 0.6),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          art,
           const SizedBox(height: 32),
-          Text(title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
+          Text(title, textAlign: TextAlign.center, style: display(26)),
+          const SizedBox(height: 14),
           Text(body,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 16, color: Colors.grey.shade600, height: 1.5)),
-          if (hasGithubButton) ...[
-            const SizedBox(height: 24),
-            OutlinedButton.icon(
-              onPressed: () => launchUrl(
-                Uri.parse('https://github.com/Yma061/Rosewax'),
-                mode: LaunchMode.externalApplication,
-              ),
-              icon: const Icon(Icons.open_in_new, size: 18),
-              label: const Text('Télécharger sur GitHub'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: kAccentSilver,
-                side: const BorderSide(color: kAccentSilver),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              ),
-            ),
-          ],
-        ],
+              style: TextStyle(fontSize: 16, color: context.muted, height: 1.5)),
+          if (action != null) ...[const SizedBox(height: 24), action!],
+        ]),
       ),
     );
   }
+}
+
+class _IconArt extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  const _IconArt({required this.icon, required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 150,
+        height: 150,
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.13), shape: BoxShape.circle),
+        child: Icon(icon, size: 68, color: color),
+      );
 }

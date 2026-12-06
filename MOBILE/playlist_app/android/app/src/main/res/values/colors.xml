@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#17171C</color>
+    <!-- Fond de l'écran de démarrage : charbon de l'identité Rosewax -->
+    <color name="splash_background">#17171C</color>
+	<color name="ic_launcher_background">#17171C</color>
 </resources>

@@ -1,198 +1,190 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../theme/app_theme.dart';
+import '../l10n/app_localizations.dart';
 import '../services/music_service.dart';
-import 'player_page.dart';
+import '../theme/app_theme.dart';
+import '../widgets/cover_art.dart';
+import '../widgets/mini_player.dart';
+import 'library_page.dart' show confirmDeletePlaylist;
 
+/// Page d'une playlist : grande image, boutons Lire / Aléatoire, liste des titres.
 class LibraryDetailPage extends StatelessWidget {
-  final Playlist playlist;
-  const LibraryDetailPage({super.key, required this.playlist});
-
-  void _openPlayer(BuildContext context) {
-    Navigator.push(
-        context, MaterialPageRoute(builder: (_) => const PlayerPage()));
-  }
+  final String playlistName;
+  const LibraryDetailPage({super.key, required this.playlistName});
 
   @override
   Widget build(BuildContext context) {
-    final music      = context.watch<MusicService>();
+    final loc = context.watch<AppLocalizations>();
+    final music = context.watch<MusicService>();
+    final playlist = music.playlistNamed(playlistName);
+    if (playlist == null) return const Scaffold();
+
     final isCurrentPl = music.currentPlaylist?.name == playlist.name;
+    final total = playlist.totalDuration;
+    final meta = [
+      loc.plural('tracks', playlist.tracks.length),
+      if (total.inMinutes > 0)
+        total.inHours > 0
+            ? '${total.inHours} h ${total.inMinutes.remainder(60).toString().padLeft(2, '0')}'
+            : '${total.inMinutes} min',
+    ].join(' · ');
+    final artSize = (MediaQuery.sizeOf(context).width * 0.58).clamp(160.0, 300.0);
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          // ── Header ────────────────────────────────────────────────────────
-          SliverAppBar(
-            expandedHeight: 260,
-            pinned: true,
-            backgroundColor: kRoseDeep,
-            foregroundColor: Colors.white,
-            flexibleSpace: FlexibleSpaceBar(
-              titlePadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              title: Text(playlist.name,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 15)),
-              background: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [kRoseDeep, kBg],
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const SizedBox(height: 48),
-                    Container(
-                      width: 110,
-                      height: 110,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        color: Colors.white.withValues(alpha: 0.1),
-                        boxShadow: [
-                          BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.4),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8))
-                        ],
-                      ),
-                      child: const Icon(Icons.queue_music,
-                          size: 60, color: Colors.white70),
-                    ),
-                    const SizedBox(height: 10),
-                    Text('${playlist.tracks.length} titre${playlist.tracks.length > 1 ? 's' : ''}',
-                        style: const TextStyle(
-                            color: Colors.white70, fontSize: 13)),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          // ── Boutons Play / Shuffle ─────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: const Text('Lire tout'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: kAccentRose,
-                        foregroundColor: kOnAccent,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24)),
-                      ),
-                      onPressed: () {
-                        context
-                            .read<MusicService>()
-                            .playPlaylist(playlist);
-                        _openPlayer(context);
-                      },
-                    ),
-                  ),
+      appBar: AppBar(
+        actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert_rounded),
+            onSelected: (v) async {
+              if (v == 'delete' && await confirmDeletePlaylist(context, playlist.name) &&
+                  context.mounted) {
+                Navigator.of(context).pop();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'delete',
+                child: Row(children: [
+                  const Icon(Icons.delete_outline_rounded, size: 20),
                   const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.shuffle_rounded),
-                      label: const Text('Aléatoire'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: kAccentRose,
-                        side: const BorderSide(color: kAccentRose),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24)),
-                      ),
-                      onPressed: () {
-                        final idx = DateTime.now().millisecond %
-                            playlist.tracks.length;
-                        context
-                            .read<MusicService>()
-                            .playPlaylist(playlist, index: idx);
-                        _openPlayer(context);
-                      },
-                    ),
-                  ),
-                ],
+                  Text(loc.t('delete_playlist')),
+                ]),
               ),
-            ),
+            ],
           ),
-
-          // ── Liste des titres ───────────────────────────────────────────────
-          SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, i) {
-                final track    = playlist.tracks[i];
-                final isCurrent = isCurrentPl && music.currentIndex == i;
-
-                return ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                  leading: CircleAvatar(
-                    radius: 18,
-                    backgroundColor: isCurrent
-                        ? kAccentRose
-                        : kAccentRose.withValues(alpha: 0.1),
-                    child: isCurrent && music.isPlaying
-                        ? const Icon(Icons.volume_up,
-                            color: kOnAccent, size: 16)
-                        : Text('${i + 1}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color:
-                                  isCurrent ? kOnAccent : kAccentRose,
-                            )),
-                  ),
-                  title: Text(
-                    track.name,
-                    style: TextStyle(
-                      fontWeight: isCurrent
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      color: isCurrent ? kAccentRose : null,
-                      fontSize: 14,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: isCurrent
-                      ? IconButton(
-                          icon: Icon(
-                            music.isPlaying
-                                ? Icons.pause_circle
-                                : Icons.play_circle,
-                            color: kAccentRose,
-                            size: 30,
-                          ),
-                          onPressed: () =>
-                              context.read<MusicService>().playPause(),
-                        )
-                      : Icon(Icons.music_note_outlined,
-                          size: 18,
-                          color: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.color
-                              ?.withValues(alpha: 0.4)),
-                  onTap: () {
-                    context
-                        .read<MusicService>()
-                        .playPlaylist(playlist, index: i);
-                    _openPlayer(context);
-                  },
-                );
-              },
-              childCount: playlist.tracks.length,
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 100)),
         ],
       ),
+      bottomNavigationBar: const SafeArea(child: MiniPlayer()),
+      body: CustomScrollView(slivers: [
+        SliverToBoxAdapter(
+          child: Column(children: [
+            const SizedBox(height: 4),
+            Hero(
+              tag: 'pl-${playlist.name}',
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: context.isDark ? 0.45 : 0.18),
+                      blurRadius: 30,
+                      offset: const Offset(0, 14),
+                    ),
+                  ],
+                ),
+                child: PlaylistArt(playlist: playlist, size: artSize, radius: 18),
+              ),
+            ),
+            const SizedBox(height: 22),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(playlist.name, style: display(26), textAlign: TextAlign.center),
+            ),
+            const SizedBox(height: 6),
+            Text(meta, style: TextStyle(color: context.muted, fontSize: 13.5)),
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(loc.t('play')),
+                    onPressed: () {
+                      music.playPlaylist(playlist, index: 0, shuffle: false);
+                      openPlayer(context);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.shuffle_rounded),
+                    label: Text(loc.t('shuffle')),
+                    onPressed: () {
+                      music.playPlaylist(playlist, shuffle: true);
+                      openPlayer(context);
+                    },
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+          ]),
+        ),
+        SliverList.builder(
+          itemCount: playlist.tracks.length,
+          itemBuilder: (context, i) {
+            final t = playlist.tracks[i];
+            final current = isCurrentPl && music.currentIndex == i && music.currentTrack != null;
+            final accent = context.isDark ? kAccentRose : kAccentMauve;
+            return InkWell(
+              onTap: () {
+                if (current) {
+                  openPlayer(context);
+                } else {
+                  music.playPlaylist(playlist, index: i);
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+                child: Row(children: [
+                  Stack(alignment: Alignment.center, children: [
+                    CoverArt.track(t, size: 48, radius: 8),
+                    if (current)
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                            music.isPlaying ? Icons.graphic_eq_rounded : Icons.pause_rounded,
+                            color: kAccentRose),
+                      ),
+                  ]),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(t.displayTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: current ? accent : null,
+                          )),
+                      if (t.displayArtist != null) ...[
+                        const SizedBox(height: 2),
+                        Text(t.displayArtist!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13, color: context.muted)),
+                      ],
+                    ]),
+                  ),
+                  if (t.duration != null) ...[
+                    const SizedBox(width: 12),
+                    Text(fmtDuration(Duration(seconds: t.duration!.round())),
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            color: context.muted,
+                            fontFeatures: const [FontFeature.tabularFigures()])),
+                  ],
+                ]),
+              ),
+            );
+          },
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      ]),
     );
   }
+}
+
+String fmtDuration(Duration d) {
+  final m = d.inMinutes;
+  final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+  return '$m:$s';
 }

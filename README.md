@@ -19,7 +19,7 @@ Récupère tes playlists Spotify, Deezer, Apple Music, SoundCloud ou YouTube en 
 2. **Ajouter une playlist** → colle le lien d'une playlist publique (ou glisse un fichier Excel) → les MP3 arrivent dans ta bibliothèque
 3. Écoute-les directement dans l'app, ou ouvre **Synchro téléphone** pour voir l'adresse de ton PC
 4. Connecte ton téléphone et ton PC au **même Wi-Fi**
-5. Ouvre l'app Android → **Sync bureau** → **Détecter automatiquement**
+5. Ouvre l'app Android → onglet **Synchro** : ton PC est trouvé tout seul
 6. Sélectionne ta playlist → **Synchroniser**
 7. Clique sur la playlist → navigue dans les titres → écoute **hors-ligne** 🎧
 

@@ -1,163 +1,187 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
-import '../theme/app_theme.dart';
-import '../theme/theme_provider.dart';
 import '../services/music_service.dart';
+import '../services/shell_controller.dart';
+import '../theme/app_theme.dart';
+import '../widgets/cover_art.dart';
 import 'library_detail_page.dart';
-import 'sync_page.dart';
 
 class LibraryPage extends StatelessWidget {
   const LibraryPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final loc      = context.watch<AppLocalizations>();
-    final theme    = context.watch<ThemeProvider>();
-    final music    = context.watch<MusicService>();
-    final fg2      = Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+    final loc = context.watch<AppLocalizations>();
+    final music = context.watch<MusicService>();
+    final playlists = music.playlists;
 
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: kAccentRose,
-        foregroundColor: kOnAccent,
-        title: Text(loc.t('library_title'),
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        automaticallyImplyLeading: false,
-        actions: [
-          IconButton(
-            icon: Icon(theme.isDark ? Icons.wb_sunny : Icons.nightlight_round),
-            onPressed: theme.toggle,
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ElevatedButton(
-              onPressed: loc.toggle,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: kOnAccent,
-                foregroundColor: kAccentRose,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20)),
-                textStyle: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.bold),
+    return SafeArea(
+      bottom: false,
+      child: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(child: _Header(loc: loc)),
+          if (!music.loaded)
+            const SliverFillRemaining(child: SizedBox.shrink())
+          else if (playlists.isEmpty)
+            SliverFillRemaining(hasScrollBody: false, child: _Empty(loc: loc))
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 220,
+                  mainAxisSpacing: 18,
+                  crossAxisSpacing: 14,
+                  childAspectRatio: 0.78,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) => _PlaylistCard(playlist: playlists[i]),
+                  childCount: playlists.length,
+                ),
               ),
-              child: Text(loc.t('lang_btn')),
             ),
-          ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: kAccentRose,
-        foregroundColor: kOnAccent,
-        icon: const Icon(Icons.download),
-        label: const Text('Sync bureau'),
-        onPressed: () => Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const SyncPage())),
-      ),
-      body: music.playlists.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.library_music_outlined,
-                      size: 72, color: fg2.withValues(alpha: 0.4)),
-                  const SizedBox(height: 16),
-                  Text(loc.t('library_empty'),
-                      style: TextStyle(fontSize: 16, color: fg2)),
-                  const SizedBox(height: 8),
-                  Text(loc.t('library_empty_hint'),
-                      style: TextStyle(fontSize: 13, color: fg2),
-                      textAlign: TextAlign.center),
-                ],
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-              itemCount: music.playlists.length,
-              itemBuilder: (context, i) {
-                final pl = music.playlists[i];
-                final isCurrent = music.currentPlaylist?.name == pl.name;
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 8),
-                    leading: CircleAvatar(
-                      backgroundColor:
-                          kAccentRose.withValues(alpha: isCurrent ? 1 : 0.15),
-                      child: Icon(Icons.queue_music,
-                          color: isCurrent ? kOnAccent : kAccentRose),
-                    ),
-                    title: Text(pl.name,
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text(
-                        '${pl.tracks.length} ${loc.t('library_tracks')}',
-                        style: TextStyle(fontSize: 12, color: fg2)),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: Icon(
-                            isCurrent && music.isPlaying
-                                ? Icons.pause_circle
-                                : Icons.play_circle,
-                            color: kAccentRose,
-                            size: 36,
-                          ),
-                          onPressed: () {
-                            if (isCurrent) {
-                              context.read<MusicService>().playPause();
-                            } else {
-                              context
-                                  .read<MusicService>()
-                                  .playPlaylist(pl);
-                            }
-                          },
-                        ),
-                        IconButton(
-                          icon: Icon(Icons.delete_outline,
-                              color: fg2.withValues(alpha: 0.6)),
-                          onPressed: () => _confirmDelete(context, loc, pl.name),
-                        ),
-                      ],
-                    ),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => LibraryDetailPage(playlist: pl)),
-                    ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  final AppLocalizations loc;
+  const _Header({required this.loc});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      child: Row(children: [
+        Image.asset('assets/logo.png', width: 40, height: 40),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(text: 'Rose', style: TextStyle(color: context.fg)),
+                TextSpan(text: 'wax', style: TextStyle(color: context.isDark ? kAccentRose : kAccentMauve)),
+              ]),
+              style: display(26),
+            ),
+            Text(loc.t('library_hello'), style: TextStyle(color: context.muted, fontSize: 13.5)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _PlaylistCard extends StatelessWidget {
+  final Playlist playlist;
+  const _PlaylistCard({required this.playlist});
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.watch<AppLocalizations>();
+    final music = context.watch<MusicService>();
+    final playingHere = music.currentPlaylist?.name == playlist.name && music.isPlaying;
+
+    return LayoutBuilder(builder: (context, c) {
+      final size = c.maxWidth;
+      return GestureDetector(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => LibraryDetailPage(playlistName: playlist.name))),
+        onLongPress: () => confirmDeletePlaylist(context, playlist.name),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Stack(children: [
+            Hero(
+              tag: 'pl-${playlist.name}',
+              child: PlaylistArt(playlist: playlist, size: size),
+            ),
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: Material(
+                color: kAccentRose,
+                shape: const CircleBorder(),
+                elevation: 3,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => playingHere
+                      ? music.playPause()
+                      : music.playPlaylist(playlist, shuffle: false),
+                  child: Padding(
+                    padding: const EdgeInsets.all(9),
+                    child: Icon(playingHere ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                        color: kOnAccent, size: 24),
                   ),
-                );
-              },
+                ),
+              ),
             ),
-    );
+          ]),
+          const SizedBox(height: 10),
+          Text(playlist.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+          const SizedBox(height: 2),
+          Text(loc.plural('tracks', playlist.tracks.length),
+              style: TextStyle(color: context.muted, fontSize: 12.5)),
+        ]),
+      );
+    });
   }
+}
 
-  void _confirmDelete(
-      BuildContext context, AppLocalizations loc, String name) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(loc.t('library_delete_title')),
-        content: Text(loc.t('library_delete_confirm').replaceAll('%s', name)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(loc.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () {
-              context.read<MusicService>().deletePlaylist(name);
-              Navigator.pop(context);
-            },
-            child: Text(loc.t('delete'),
-                style: const TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
+class _Empty extends StatelessWidget {
+  final AppLocalizations loc;
+  const _Empty({required this.loc});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 0, 32, 40),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Image.asset('assets/illustration.png', width: 200, height: 200),
+        const SizedBox(height: 20),
+        Text(loc.t('library_empty_title'), style: display(22), textAlign: TextAlign.center),
+        const SizedBox(height: 10),
+        Text(loc.t('library_empty_body'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: context.muted, fontSize: 15, height: 1.45)),
+        const SizedBox(height: 26),
+        FilledButton.icon(
+          onPressed: () => context.read<ShellController>().go(1),
+          icon: const Icon(Icons.wifi_rounded),
+          label: Text(loc.t('library_empty_cta')),
+          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 24)),
+        ),
+      ]),
     );
   }
+}
+
+/// Demande confirmation puis supprime la playlist du téléphone.
+Future<bool> confirmDeletePlaylist(BuildContext context, String name) async {
+  final loc = context.read<AppLocalizations>();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(loc.t('delete_title', {'name': name})),
+      content: Text(loc.t('delete_body')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(loc.t('cancel'))),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: TextButton.styleFrom(foregroundColor: Theme.of(ctx).colorScheme.error),
+          child: Text(loc.t('delete')),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return false;
+  await context.read<MusicService>().deletePlaylist(name);
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(loc.t('deleted'))));
+  }
+  return true;
 }

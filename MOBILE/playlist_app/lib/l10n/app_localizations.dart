@@ -1,34 +1,41 @@
+import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'strings.dart';
 
+/// Langue de l'interface : celle du téléphone au premier lancement (français
+/// ou anglais), puis celle choisie dans les réglages.
 class AppLocalizations extends ChangeNotifier {
-  String _lang = 'fr';
+  String _lang =
+      PlatformDispatcher.instance.locale.languageCode == 'fr' ? 'fr' : 'en';
+
+  AppLocalizations() {
+    SharedPreferences.getInstance().then((p) {
+      final saved = p.getString('lang');
+      if (saved != null && saved != _lang && kStrings.containsKey(saved)) {
+        _lang = saved;
+        notifyListeners();
+      }
+    });
+  }
 
   String get lang => _lang;
 
-  void toggle() {
-    _lang = _lang == 'fr' ? 'en' : 'fr';
-    notifyListeners();
-  }
-
   void setLang(String lang) {
-    if (lang == 'fr' || lang == 'en') {
-      _lang = lang;
-      notifyListeners();
-    }
+    if (lang == _lang || !kStrings.containsKey(lang)) return;
+    _lang = lang;
+    notifyListeners();
+    SharedPreferences.getInstance().then((p) => p.setString('lang', lang));
   }
 
-  String t(String key) {
-    final map = kStrings[_lang] ?? kStrings['fr']!;
-    final val = map[key] ?? kStrings['fr']![key];
-    if (val is String) return val;
-    return key;
+  /// Texte traduit ; `{nom}` est remplacé par la valeur donnée dans [args].
+  String t(String key, [Map<String, Object> args = const {}]) {
+    var val = kStrings[_lang]?[key] ?? kStrings['fr']![key] ?? key;
+    args.forEach((k, v) => val = val.replaceAll('{$k}', '$v'));
+    return val;
   }
 
-  List<String> tList(String key) {
-    final map = kStrings[_lang] ?? kStrings['fr']!;
-    final val = map[key] ?? kStrings['fr']![key];
-    if (val is List) return List<String>.from(val);
-    return [];
-  }
+  /// Singulier ou pluriel selon [n] (clés `key_one` / `key_many`).
+  String plural(String key, int n) =>
+      t(n > 1 ? '${key}_many' : '${key}_one', {'n': n});
 }
