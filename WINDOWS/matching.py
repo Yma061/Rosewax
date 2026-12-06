@@ -135,10 +135,11 @@ def _search(query: str, kind: str) -> list[dict]:
         return []
 
 
-def find_video_id(query: str = None, *, title: str = None, artists: list = None,
-                  duration: float = None, album: str = None) -> str | None:
+def find_best(query: str = None, *, title: str = None, artists: list = None,
+              duration: float = None, album: str = None) -> dict | None:
     """
-    Renvoie l'identifiant de la meilleure vidéo YouTube, ou None.
+    Meilleur résultat YouTube Music (dict de ytmusicapi, avec "resultType"
+    « song » ou « video »), ou None.
 
     Donner soit `query` (texte libre, ex. « Titre Artiste » d'un Excel), soit
     `title` + `artists` (+ `duration`, `album` si connus) pour un meilleur tri.
@@ -150,7 +151,7 @@ def find_video_id(query: str = None, *, title: str = None, artists: list = None,
     criteria = dict(query=query, title=title, artists=artists or [],
                     duration=duration, album=album)
 
-    best_id, best_score = None, _MIN_SCORE
+    best, best_score = None, _MIN_SCORE
     for kind in ("songs", "videos"):
         for result in _search(query, kind):
             if not result.get("videoId"):
@@ -159,17 +160,39 @@ def find_video_id(query: str = None, *, title: str = None, artists: list = None,
             if kind == "videos":
                 score -= 0.05  # une piste audio officielle reste préférable
             if score > best_score:
-                best_id, best_score = result["videoId"], score
+                best, best_score = {**result, "resultType": kind[:-1]}, score
         # Une piste audio quasi parfaite suffit ; sinon on compare aussi
         # avec les vidéos (certains titres n'existent qu'en clip officiel).
         if best_score >= _GOOD_SCORE:
             break
-    return best_id
+    return best
+
+
+def find_video_id(query: str = None, **track) -> str | None:
+    """Identifiant de la meilleure vidéo YouTube, ou None (voir find_best)."""
+    best = find_best(query, **track)
+    return best["videoId"] if best else None
 
 
 def find_video_url(query: str = None, **track) -> str | None:
     video_id = find_video_id(query, **track)
     return f"https://www.youtube.com/watch?v={video_id}" if video_id else None
+
+
+def cover_urls(result: dict) -> list[str]:
+    """
+    Adresses possibles de la pochette d'un résultat de find_best, à essayer
+    dans l'ordre. Une piste audio a la pochette de l'album (demandée en
+    grand) ; une vidéo n'a que sa miniature 16:9 (maxres n'existe pas
+    toujours, mq oui).
+    """
+    if result.get("resultType") == "song":
+        thumbs = result.get("thumbnails") or []
+        if thumbs and "googleusercontent" in thumbs[-1].get("url", ""):
+            return [re.sub(r"=w\d+-h\d+.*$", "=w544-h544", thumbs[-1]["url"])]
+    vid = result["videoId"]
+    return [f"https://i.ytimg.com/vi/{vid}/maxresdefault.jpg",
+            f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg"]
 
 
 def track_label(track) -> str:

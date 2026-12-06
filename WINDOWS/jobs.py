@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from matching import find_for_track, track_label
+from matching import cover_urls, find_best, find_for_track, track_label
 from sources import SERVICE_NAMES, read_excel, read_playlist
 
 OLD_MUSIC_DIR = Path.home() / "PlaylistManager"  # nom de l'app avant Rosewax
@@ -375,3 +375,124 @@ def _run_mp3(job: Job):
     if ok:
         _save_history({"mode": job.service, "name": job.name, "count": ok,
                        "date": datetime.date.today().strftime("%d/%m/%Y"), "path": job.folder})
+
+
+# ── Pochettes manquantes ──────────────────────────────────────────────────────
+# Les playlists téléchargées avant l'ajout des pochettes n'en ont pas : on
+# retrouve chaque titre sur YouTube Music et on intègre sa pochette au MP3.
+
+def _ffmpeg_exe() -> str | None:
+    import shutil
+    if getattr(sys, "frozen", False):
+        exe = Path(sys._MEIPASS) / "ffmpeg.exe"
+        return str(exe) if exe.exists() else None
+    return shutil.which("ffmpeg")
+
+
+def _square(image: bytes) -> bytes:
+    """Recadre l'image en carré au centre (comme au téléchargement)."""
+    import subprocess
+    exe = _ffmpeg_exe()
+    if not exe:
+        return image
+    try:
+        out = subprocess.run(
+            [exe, "-loglevel", "error", "-i", "pipe:0", "-vf", "crop='min(iw,ih)':'min(iw,ih)'",
+             "-f", "image2", "-c:v", "mjpeg", "-q:v", "3", "pipe:1"],
+            input=image, capture_output=True, timeout=30,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return out.stdout if out.returncode == 0 and out.stdout else image
+    except Exception:
+        return image
+
+
+def _fetch_cover(result: dict) -> bytes | None:
+    import requests
+    for url in cover_urls(result):
+        try:
+            r = requests.get(url, timeout=20)
+        except requests.RequestException:
+            continue
+        if r.ok and r.content and r.headers.get("content-type", "").startswith("image/"):
+            # Miniatures de vidéo en 16:9, et même certaines pochettes d'album pas tout à fait carrées.
+            return _square(r.content)
+    return None
+
+
+def _embed_cover(path: Path, image: bytes):
+    from mutagen.id3 import APIC, ID3, ID3NoHeaderError
+    try:
+        tags = ID3(str(path))
+    except ID3NoHeaderError:
+        tags = ID3()
+    tags.delall("APIC")
+    tags.add(APIC(encoding=3, mime="image/jpeg", type=3, desc="Cover", data=image))
+    tags.save(str(path))
+
+
+def _tracks_without_cover(folder: Path) -> list[dict]:
+    """Titres du dossier sans pochette, avec de quoi les rechercher : les tags
+    si titre et artiste sont connus, sinon le nom du fichier (« 01 - Titre - Artiste »)."""
+    from mutagen.mp3 import MP3
+    items = []
+    for f in sorted(folder.glob("*.mp3")):
+        try:
+            audio = MP3(str(f))
+        except Exception:
+            continue
+        tags = audio.tags or {}
+        if any(k.startswith("APIC") for k in tags.keys()):
+            continue
+        text = lambda k: str(tags[k].text[0]).strip() if k in tags and tags[k].text else ""  # noqa: E731
+        # La durée du fichier est celle de la vidéo d'origine : elle écarte les mauvaises versions.
+        item = {"file": f.name, "duration": audio.info.length}
+        if text("TIT2") and text("TPE1"):
+            item.update(title=text("TIT2"), artists=[a.strip() for a in text("TPE1").split(",")])
+        else:
+            item["query"] = re.sub(r"^\d+\s*-\s*", "", f.stem)
+        items.append(item)
+    return items
+
+
+def start_covers_job(folder: Path) -> Job:
+    job = Job("covers", "library", folder.name)
+    job.folder = str(folder)
+    items = _tracks_without_cover(folder)
+    if not items:
+        raise ValueError("Tous les titres de cette playlist ont déjà une pochette.")
+    job.set_items(items)
+    job.status = "running"
+    job.log(f"{len(items)} titre(s) sans pochette dans « {folder.name} ».")
+
+    def run(job: Job):
+        for i, item in enumerate(job.items):
+            job.check_stop()
+            label = job.tracks[i]["label"]
+            job.mark(i, "run")
+            search = {k: item[k] for k in ("query", "title", "artists", "duration") if k in item}
+            try:
+                result = find_best(search.pop("query", None), **search)
+            except Exception as e:
+                job.wait_for_network()
+                result = None
+                job.log(f"Recherche impossible pour « {label} » : {e}")
+            image = _fetch_cover(result) if result else None
+            if image:
+                try:
+                    _embed_cover(folder / item["file"], image)
+                    job.mark(i, "ok")
+                    job.log(f"OK : {label}")
+                except Exception as e:  # fichier en cours de lecture, protégé…
+                    job.mark(i, "fail", "fichier non modifiable")
+                    job.log(f"Échec : {label} ({e})")
+            else:
+                job.mark(i, "fail", "introuvable")
+                job.log(f"Introuvable : {label}")
+            time.sleep(random.uniform(0.4, 1.0))  # requêtes espacées
+
+        ok = sum(t["state"] == "ok" for t in job.tracks)
+        failed = sum(t["state"] == "fail" for t in job.tracks)
+        job.message = f"{ok} pochette(s) ajoutée(s)" + (f", {failed} introuvable(s)" if failed else "")
+        job.log(job.message)
+
+    return _launch(job, run)
