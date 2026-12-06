@@ -5,9 +5,10 @@ import '../l10n/app_localizations.dart';
 import '../services/music_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_provider.dart';
+import '../services/quality_service.dart';
 import 'onboarding_page.dart';
 
-const kAppVersion = '3.0.0';
+const kAppVersion = '3.1.0';
 const kSiteUrl = 'https://rosewax.fr';
 const kGithubUrl = 'https://github.com/Yma061/Rosewax';
 
@@ -53,6 +54,35 @@ class SettingsPage extends StatelessWidget {
                 onSelectionChanged: (s) => loc.setLang(s.first),
               ),
             ),
+          ]),
+
+          _Section(title: loc.t('settings_quality'), children: [
+            Builder(builder: (context) {
+              final q = context.watch<QualityService>();
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    style: SegmentedButton.styleFrom(
+                      selectedBackgroundColor: kAccentRose,
+                      selectedForegroundColor: kOnAccent,
+                    ),
+                    segments: [
+                      ButtonSegment(value: 0, label: Text(loc.t('quality_original'))),
+                      const ButtonSegment(value: 128, label: Text('128 kbps')),
+                      const ButtonSegment(value: 96, label: Text('96 kbps')),
+                    ],
+                    selected: {q.kbps},
+                    onSelectionChanged: (s) => q.setKbps(s.first),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(loc.t('quality_sub_${q.kbps}'), style: const TextStyle(fontSize: 14)),
+                  const SizedBox(height: 4),
+                  Text(loc.t('quality_note'), style: TextStyle(fontSize: 12.5, color: context.muted)),
+                ]),
+              );
+            }),
           ]),
 
           _Section(title: loc.t('settings_storage'), children: [

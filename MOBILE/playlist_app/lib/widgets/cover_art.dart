@@ -24,13 +24,20 @@ class CoverArt extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       child: SizedBox.square(
         dimension: size,
-        child: p != null
-            ? Image.file(File(p),
-                fit: BoxFit.cover,
-                cacheWidth: (size * dpr).round().clamp(32, 1200),
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => _Placeholder(size: size, seed: seed))
-            : _Placeholder(size: size, seed: seed),
+        child: p == null
+            ? _Placeholder(size: size, seed: seed)
+            : p.startsWith('http')
+                // Titre écouté depuis le PC : pochette servie par Rosewax.
+                ? Image.network(p,
+                    fit: BoxFit.cover,
+                    cacheWidth: (size * dpr).round().clamp(32, 1200),
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => _Placeholder(size: size, seed: seed))
+                : Image.file(File(p),
+                    fit: BoxFit.cover,
+                    cacheWidth: (size * dpr).round().clamp(32, 1200),
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => _Placeholder(size: size, seed: seed)),
       ),
     );
   }

@@ -8,6 +8,7 @@ import 'pages/onboarding_page.dart';
 import 'pages/settings_page.dart';
 import 'pages/sync_page.dart';
 import 'services/music_service.dart';
+import 'services/quality_service.dart';
 import 'services/shell_controller.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_provider.dart';
@@ -21,6 +22,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => AppLocalizations()),
         ChangeNotifierProvider(create: (_) => MusicService()),
         ChangeNotifierProvider(create: (_) => ShellController()),
+        ChangeNotifierProvider(create: (_) => QualityService()),
       ],
       child: const RosewaxApp(),
     ),

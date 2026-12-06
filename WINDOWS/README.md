@@ -6,7 +6,7 @@ A Windows GUI application to download and manage music playlists, with a built-i
 
 ## Download
 
-Latest version: **v2.0.0**  
+Latest version: **v3.1.0**  
 **[⬇ Download Rosewax.exe](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.exe)**
 
 > Windows only — no installation required, just double-click to launch.
@@ -45,11 +45,13 @@ Paste a public playlist link: the service is detected automatically.
 Drop an `.xlsx` file: pick the sheet, the column and the first row, then download as MP3 in file order.
 
 ### 🎧 Library and player
-All downloaded playlists, with a built-in player (play, next, previous, volume) and playlist deletion.
+All downloaded playlists, with cover art and a built-in player (play, next, previous, shuffle, repeat, volume), a search across all tracks and playlist deletion.
+Playlists downloaded with an older version can get their missing cover art with **Add cover art**.
 
 ### 📱 Phone sync (built-in Wi-Fi server)
 - The Android app finds the computer automatically on the same Wi-Fi.
-- The Sync screen shows the computer's address and a QR code that opens the web player on the phone.
+- The Sync screen shows the computer's address and a QR code that opens the web player on the phone (the phone must be on Wi-Fi, not on 4G/5G).
+- The Android app can copy a lighter version of each track (128 or 96 kbps, converted on the fly by the computer) to save space on the phone, or play a playlist over Wi-Fi without copying anything.
 - Desktop commands (downloads, opening folders) are only accepted from the computer itself.
 
 ### 🌐 Languages

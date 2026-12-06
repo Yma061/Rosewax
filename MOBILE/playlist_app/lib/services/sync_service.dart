@@ -46,6 +46,17 @@ class RemoteTrack {
         duration: (j['duration'] as num?)?.toDouble(),
         cover: j['cover'] as bool? ?? false,
       );
+
+  /// Taille sur le téléphone à la qualité [kbps] (0 : fichier d'origine).
+  /// Le PC ne réencode que les titres plus lourds que la qualité demandée.
+  int sizeAt(int kbps) {
+    final d = duration ?? 0;
+    if (kbps == 0 || d <= 0 || size <= 0) return size;
+    final original = size * 8 / d; // bit/s, pochette comprise
+    final target = kbps * 1000;
+    if (original <= target * 1.1) return size;
+    return (size * target / original).round();
+  }
 }
 
 class SyncProgress {
@@ -101,6 +112,21 @@ class SyncService {
     }
   }
 
+  /// Dernier PC connu s'il répond, sinon recherche sur le Wi-Fi.
+  Future<(String, List<RemotePlaylist>)?> connect() async {
+    final last = await lastHost();
+    if (last != null) {
+      try {
+        return (last, await fetchLibrary(last));
+      } catch (_) {}
+    }
+    final found = await discoverDesktop();
+    if (found == null) return null;
+    final lib = await fetchLibrary(found);
+    await saveHost(found);
+    return (found, lib);
+  }
+
   // ── Bibliothèque distante ─────────────────────────────────────────────────
 
   Future<List<RemotePlaylist>> fetchLibrary(String host) async {
@@ -112,58 +138,100 @@ class SyncService {
     return list.map((e) => RemotePlaylist.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  /// Chemin local d'un titre (même règle que la synchro).
-  static String localPath(Directory musicDir, String playlist, String file) =>
-      '${musicDir.path}/$playlist/$file';
+  static String _enc(String s) => Uri.encodeComponent(s);
+
+  static String trackUrl(String host, String playlist, String file, {int kbps = 0}) =>
+      'http://$host/music/${_enc(playlist)}/${_enc(file)}${kbps > 0 ? '?kbps=$kbps' : ''}';
+
+  static String coverUrl(String host, String playlist, String file) =>
+      'http://$host/api/cover/${_enc(playlist)}/${_enc(file)}';
+
+  /// Chemin local d'un titre : `music/<playlist du PC>/<fichier>`.
+  static String localPath(Directory musicDir, String pcPlaylist, String file) =>
+      '${musicDir.path}/$pcPlaylist/$file';
+
+  /// Playlist du PC à écouter en streaming (rien n'est copié).
+  static Playlist streamable(String host, RemotePlaylist pl) => Playlist(
+        name: pl.name,
+        tracks: [
+          for (final t in pl.tracks)
+            Track(
+              name: t.name,
+              path: trackUrl(host, pl.name, t.file),
+              title: t.title,
+              artist: t.artist,
+              album: t.album,
+              duration: t.duration,
+              cover: t.cover ? coverUrl(host, pl.name, t.file) : null,
+              pcPlaylist: pl.name,
+              file: t.file,
+            ),
+        ],
+      );
 
   // ── Synchronisation ───────────────────────────────────────────────────────
 
-  /// Télécharge les titres absents (ou incomplets) du téléphone, et met à jour
-  /// titre, artiste et pochette de tous les titres de la playlist.
+  /// Copie des titres de la playlist [remote] du PC sur le téléphone.
+  ///
+  /// - Sans [only] : synchro de toute la playlist dans sa copie sur le
+  ///   téléphone, sauf les titres qu'on y a retirés.
+  /// - Avec [only] (noms de fichiers) et [into] : ajoute ces titres à la
+  ///   playlist [into] du téléphone (n'importe laquelle).
+  ///
+  /// Un titre déjà présent n'est pas retéléchargé ; les infos (titre,
+  /// artiste, pochette) sont mises à jour.
   Stream<Object> syncPlaylist({
     required String host,
-    required RemotePlaylist playlist,
+    required RemotePlaylist remote,
     required MusicService music,
+    int kbps = 0,
+    Set<String>? only,
+    Playlist? into,
   }) async* {
     _cancelled = false;
-    final total = playlist.tracks.length;
+    final target = into ?? music.mirrorFor(remote.name);
+    final todo = remote.tracks
+        .where((t) => only != null ? only.contains(t.file) : !target.excluded.contains(t.file))
+        .toList();
+    final total = todo.length;
     final root = await music.musicDir;
-    final plDir = Directory('${root.path}/${playlist.name}');
-    final coverDir = Directory('${plDir.path}/.covers');
+    final coverDir = Directory('${root.path}/${remote.name}/.covers');
     await coverDir.create(recursive: true);
     var saved = 0, skipped = 0, failed = 0;
-    final base = 'http://$host';
-    String enc(String s) => Uri.encodeComponent(s);
 
     for (var i = 0; i < total; i++) {
       if (_cancelled) break;
-      final t = playlist.tracks[i];
+      final t = todo[i];
       final label = t.artist != null && t.title != null ? '${t.title} · ${t.artist}' : t.name;
       yield SyncProgress(i, total, label);
 
-      final path = localPath(root, playlist.name, t.file);
+      final path = localPath(root, remote.name, t.file);
+      final coverFile = '${coverDir.path}/${t.file}.jpg';
       final file = File(path);
+      music.pending.addAll([path, coverFile]);
       try {
-        if (await file.exists() && await file.length() == t.size) {
+        // Les téléchargements passent par un fichier .part renommé à la fin :
+        // un fichier présent est forcément complet.
+        if (await file.exists()) {
           skipped++;
         } else {
-          await _download('$base/music/${enc(playlist.name)}/${enc(t.file)}', file);
+          await _download(trackUrl(host, remote.name, t.file, kbps: kbps), file);
           saved++;
         }
 
         String? coverPath;
         if (t.cover) {
-          final c = File('${coverDir.path}/${t.file}.jpg');
+          final c = File(coverFile);
           if (!await c.exists()) {
             try {
-              await _download('$base/api/cover/${enc(playlist.name)}/${enc(t.file)}', c);
+              await _download(coverUrl(host, remote.name, t.file), c);
             } catch (_) {}
           }
           if (await c.exists()) coverPath = c.path;
         }
 
         await music.upsertTrack(
-          playlist.name,
+          target,
           Track(
             name: t.name,
             path: path,
@@ -172,17 +240,20 @@ class SyncService {
             album: t.album,
             duration: t.duration,
             cover: coverPath,
+            pcPlaylist: remote.name,
+            file: t.file,
           ),
-          save: false,
+          persist: false,
         );
       } catch (e) {
         failed++;
         yield SyncProgress(i + 1, total, t.name, failed: true);
+      } finally {
+        music.pending.removeAll([path, coverFile]);
       }
     }
 
-    await music.reorder(
-        playlist.name, [for (final t in playlist.tracks) localPath(root, playlist.name, t.file)]);
+    await music.save();
     yield SyncProgress(total, total, '');
     yield SyncDone(saved, skipped, failed);
   }
@@ -192,7 +263,8 @@ class SyncService {
   Future<void> _download(String url, File dest) async {
     final resp = await _client
         .send(http.Request('GET', Uri.parse(url)))
-        .timeout(const Duration(seconds: 30));
+        // Le PC peut mettre quelques secondes à préparer une version allégée.
+        .timeout(const Duration(seconds: 90));
     if (resp.statusCode != 200) {
       await resp.stream.drain<void>();
       throw HttpException('HTTP ${resp.statusCode}');

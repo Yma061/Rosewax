@@ -20,18 +20,22 @@ Récupère tes playlists Spotify, Deezer, Apple Music, SoundCloud ou YouTube en 
 3. Écoute-les directement dans l'app, ou ouvre **Synchro téléphone** pour voir l'adresse de ton PC
 4. Connecte ton téléphone et ton PC au **même Wi-Fi**
 5. Ouvre l'app Android → onglet **Synchro** : ton PC est trouvé tout seul
-6. Sélectionne ta playlist → **Synchroniser**
-7. Clique sur la playlist → navigue dans les titres → écoute **hors-ligne** 🎧
+6. Coche tes playlists → **Synchroniser** (ou touche une playlist pour n'en copier que certains titres, ou l'écouter en Wi-Fi sans rien copier)
+7. Ouvre la playlist dans la **Bibliothèque** → écoute **hors-ligne** 🎧
+
+> Le téléphone doit être sur le **Wi-Fi**, pas en 4G/5G.
 
 ---
 
 ## 📱 App mobile
 
-- Bibliothèque avec toutes tes playlists synchronisées
-- Interface style Spotify : clique sur une playlist pour voir les titres
-- Lecteur plein écran avec slider de progression, prev/pause/next
-- Détection automatique du PC via Wi-Fi (mDNS)
-- Lecture **100% hors-ligne** une fois synchronisé
+- **Bibliothèque** : tes playlists avec leurs pochettes, titres et artistes
+- **Gestion des playlists** : crée tes propres playlists, ajoute ou retire des titres, change leur ordre (appui long). Les modifications restent sur le téléphone, le PC n'est pas touché
+- **Synchro Wi-Fi** : le PC est trouvé tout seul ; copie une playlist entière ou seulement certains titres ; ce qui est déjà sur le téléphone n'est pas recopié
+- **Gain de place** : qualité réduite au choix (128 ou 96 kbps, environ un tiers ou moitié de place en moins), place nécessaire et place libre affichées avant la synchro
+- **Écoute sans télécharger** : joue une playlist du PC en Wi-Fi, sans rien copier
+- **Lecteur** : plein écran, lecture aléatoire, répétition, mini-lecteur
+- Lecture **100% hors-ligne** une fois copié, thème clair / sombre, français / anglais
 
 ---
 

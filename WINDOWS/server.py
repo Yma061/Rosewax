@@ -8,6 +8,7 @@ import json
 import shutil
 import socket
 import sys
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -107,11 +108,61 @@ def get_library():
     return playlists
 
 
+_PHONE_BITRATES = (96, 128)
+_transcode_lock = threading.Lock()
+
+
+def _transcoded(path: Path, kbps: int) -> Path:
+    """Copie du MP3 réencodée en `kbps` pour le téléphone (moins de place), avec
+    les tags et la pochette. Mise en cache dans le dossier temporaire, tant que
+    le fichier d'origine ne change pas."""
+    import hashlib
+    import subprocess
+    import tempfile
+
+    stat = path.stat()
+    key = hashlib.sha1(f"{path}|{stat.st_mtime_ns}|{stat.st_size}|{kbps}".encode()).hexdigest()
+    cache = Path(tempfile.gettempdir()) / "rosewax-phone"
+    out = cache / f"{key}.mp3"
+    with _transcode_lock:
+        if out.exists():
+            return out
+        cache.mkdir(parents=True, exist_ok=True)
+        ffmpeg = jobs._ffmpeg_exe()
+        if not ffmpeg:
+            return path
+        tmp = cache / f"{key}.part.mp3"
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        result = subprocess.run(
+            [ffmpeg, "-y", "-v", "error", "-i", str(path), "-map", "0", "-c:v", "copy",
+             "-c:a", "libmp3lame", "-b:a", f"{kbps}k", "-id3v2_version", "3",
+             "-map_metadata", "0", str(tmp)],
+            capture_output=True, creationflags=flags, timeout=300)
+        if result.returncode != 0 or not tmp.exists():
+            tmp.unlink(missing_ok=True)
+            return path  # en cas d'échec, le titre d'origine plutôt qu'une erreur
+        tmp.replace(out)
+        return out
+
+
+def _bitrate(path: Path) -> int:
+    """Débit du MP3 en bit/s (0 si illisible) : inutile de réencoder un titre déjà léger."""
+    try:
+        from mutagen.mp3 import MP3
+        return MP3(str(path)).info.bitrate
+    except Exception:
+        return 0
+
+
 @app.get("/music/{playlist}/{filename}")
-def serve_track(playlist: str, filename: str):
+def serve_track(playlist: str, filename: str, kbps: int | None = None):
+    """Un titre de la bibliothèque. `?kbps=128` (ou 96) : version allégée pour le
+    téléphone ; sans paramètre, le fichier d'origine (écoute en streaming)."""
     path = _inside_music_dir(playlist, filename)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Not found")
+    if kbps in _PHONE_BITRATES and _bitrate(path) > kbps * 1000 * 1.1:
+        path = _transcoded(path, kbps)
     return FileResponse(str(path), media_type="audio/mpeg",
                         headers={"Accept-Ranges": "bytes"})
 

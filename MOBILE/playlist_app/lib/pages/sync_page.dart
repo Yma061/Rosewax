@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../services/music_service.dart';
+import '../services/quality_service.dart';
 import '../services/sync_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/dialogs.dart';
+import 'remote_playlist_page.dart';
 
 enum _Conn { idle, searching, connected, failed }
 
@@ -28,7 +31,10 @@ class _SyncPageState extends State<SyncPage> {
 
   List<RemotePlaylist> _remote = [];
   final Set<String> _selected = {};
-  Map<String, int> _onPhone = {}; // playlist → nombre de titres déjà présents
+  // Par playlist du PC : titres déjà sur le téléphone, titres voulus (hors
+  // titres retirés sur le téléphone), et titres encore à copier.
+  Map<String, (int, int, List<RemoteTrack>)> _onPhone = {};
+  int? _free;
 
   bool _syncing = false;
   int _done = 0, _total = 0;
@@ -115,19 +121,43 @@ class _SyncPageState extends State<SyncPage> {
     return s.length > 80 ? '${s.substring(0, 80)}…' : s;
   }
 
-  /// Compte, pour chaque playlist du PC, les titres déjà complets sur le téléphone.
-  Future<void> _refreshOnPhone() async {
-    final root = await context.read<MusicService>().musicDir;
-    final result = <String, int>{};
+  /// Pour chaque playlist du PC : ce qui est déjà dans sa copie sur le
+  /// téléphone, et ce qu'il reste à copier (sans les titres retirés).
+  /// Recalculé à chaque affichage : la bibliothèque peut changer ailleurs.
+  void _computeOnPhone(MusicService music) {
+    final root = Directory(music.musicRoot);
+    final result = <String, (int, int, List<RemoteTrack>)>{};
     for (final pl in _remote) {
-      var n = 0;
-      for (final t in pl.tracks) {
-        final f = File(SyncService.localPath(root, pl.name, t.file));
-        if (f.existsSync() && f.lengthSync() == t.size) n++;
+      final mirror = music.mirrorOf(pl.name);
+      final paths = {for (final t in mirror?.tracks ?? const <Track>[]) t.path};
+      final wanted = pl.tracks.where((t) => !(mirror?.excluded.contains(t.file) ?? false)).toList();
+      final missing = <RemoteTrack>[];
+      var have = 0;
+      for (final t in wanted) {
+        final path = SyncService.localPath(root, pl.name, t.file);
+        if (paths.contains(path) && File(path).existsSync()) {
+          have++;
+        } else {
+          missing.add(t);
+        }
       }
-      result[pl.name] = n;
+      result[pl.name] = (have, wanted.length, missing);
     }
     _onPhone = result;
+  }
+
+  Future<void> _refreshOnPhone() async {
+    final f = await freeBytes();
+    if (mounted) setState(() => _free = f);
+  }
+
+  int _needFor(Iterable<String> names, int kbps) => names.fold(
+      0, (s, n) => s + (_onPhone[n]?.$3 ?? const <RemoteTrack>[]).fold<int>(0, (a, t) => a + t.sizeAt(kbps)));
+
+  Future<void> _browse(RemotePlaylist pl) async {
+    await openRemotePlaylist(context, host: _host!, remote: pl);
+    if (!mounted) return;
+    await _refreshOnPhone();
   }
 
   // ── Synchronisation ───────────────────────────────────────────────────────
@@ -135,12 +165,14 @@ class _SyncPageState extends State<SyncPage> {
   Future<void> _startSync() async {
     if (_host == null || _selected.isEmpty) return;
     final music = context.read<MusicService>();
+    final kbps = context.read<QualityService>().kbps;
     final todo = _remote.where((p) => _selected.contains(p.name)).toList();
+    if (!await confirmSpace(context, _needFor(_selected, kbps)) || !mounted) return;
 
     setState(() {
       _syncing = true;
       _done = 0;
-      _total = todo.fold(0, (s, p) => s + p.tracks.length);
+      _total = todo.fold(0, (s, p) => s + (_onPhone[p.name]?.$2 ?? p.tracks.length));
       _current = '';
       _summary = null;
       _failures.clear();
@@ -149,7 +181,7 @@ class _SyncPageState extends State<SyncPage> {
     var before = 0, saved = 0, skipped = 0, failed = 0;
     for (final pl in todo) {
       if (!_syncing) break;
-      await for (final ev in _sync.syncPlaylist(host: _host!, playlist: pl, music: music)) {
+      await for (final ev in _sync.syncPlaylist(host: _host!, remote: pl, music: music, kbps: kbps)) {
         if (!mounted) return;
         if (ev is SyncProgress) {
           setState(() {
@@ -166,7 +198,7 @@ class _SyncPageState extends State<SyncPage> {
           failed += ev.failed;
         }
       }
-      before += pl.tracks.length;
+      before += _onPhone[pl.name]?.$2 ?? pl.tracks.length;
     }
     if (!mounted) return;
     await _refreshOnPhone();
@@ -187,6 +219,12 @@ class _SyncPageState extends State<SyncPage> {
   @override
   Widget build(BuildContext context) {
     final loc = context.watch<AppLocalizations>();
+    // Ne se reconstruit que quand les playlists changent (pas à chaque
+    // seconde de lecture).
+    context.select<MusicService, int>((m) => Object.hashAll([
+          for (final p in m.playlists) ...[p.name, p.tracks.length, p.excluded.length]
+        ]));
+    _computeOnPhone(context.read<MusicService>());
 
     return SafeArea(
       bottom: false,
@@ -305,6 +343,8 @@ class _SyncPageState extends State<SyncPage> {
     }
     final allSelected = _selected.length == _remote.length;
     final n = _selected.length;
+    final kbps = context.watch<QualityService>().kbps;
+    final need = _needFor(_selected, kbps);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
@@ -321,18 +361,31 @@ class _SyncPageState extends State<SyncPage> {
             child: Text(loc.t(allSelected ? 'sync_select_none' : 'sync_select_all')),
           ),
       ]),
-      const SizedBox(height: 6),
+      Text(loc.t('tap_to_browse'), style: TextStyle(color: context.muted, fontSize: 12.5)),
+      const SizedBox(height: 10),
       Container(
         decoration: BoxDecoration(color: context.card, borderRadius: BorderRadius.circular(18)),
         clipBehavior: Clip.antiAlias,
         child: Column(children: [
           for (final (i, pl) in _remote.indexed) ...[
             if (i > 0) Divider(height: 1, indent: 60, color: context.line),
-            _remoteTile(loc, pl),
+            _remoteTile(loc, pl, kbps),
           ],
         ]),
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 14),
+      if (!_syncing && (n > 0 || _free != null))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(
+            [
+              if (n > 0) loc.t('size_needed', {'size': fmtSize(need, loc.lang)}),
+              if (_free != null) loc.t('free_space', {'size': fmtSize(_free!, loc.lang)}),
+            ].join(' · '),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: context.muted, fontSize: 13),
+          ),
+        ),
       if (_syncing) ...[
         _progressCard(loc),
         const SizedBox(height: 12),
@@ -368,21 +421,22 @@ class _SyncPageState extends State<SyncPage> {
     ]);
   }
 
-  Widget _remoteTile(AppLocalizations loc, RemotePlaylist pl) {
-    final have = _onPhone[pl.name] ?? 0;
-    final total = pl.tracks.length;
+  Widget _remoteTile(AppLocalizations loc, RemotePlaylist pl, int kbps) {
+    final (have, total, missing) = _onPhone[pl.name] ?? (0, pl.tracks.length, pl.tracks);
     final complete = have == total && total > 0;
+    final left = missing.fold<int>(0, (s, t) => s + t.sizeAt(kbps));
     final sub = complete
         ? loc.t('sync_on_phone')
-        : have > 0
-            ? loc.t('sync_partial', {'have': have, 'total': total})
-            : loc.plural('tracks', total);
+        : [
+            have > 0
+                ? loc.t('sync_partial', {'have': have, 'total': total})
+                : loc.plural('tracks', total),
+            fmtSize(left, loc.lang),
+          ].join(' · ');
     final selected = _selected.contains(pl.name);
 
     return InkWell(
-      onTap: _syncing
-          ? null
-          : () => setState(() => selected ? _selected.remove(pl.name) : _selected.add(pl.name)),
+      onTap: _syncing ? null : () => _browse(pl),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(children: [
@@ -406,6 +460,7 @@ class _SyncPageState extends State<SyncPage> {
           if (complete)
             Icon(Icons.download_done_rounded,
                 color: context.isDark ? kAccentRose : kAccentMauve, size: 20),
+          Icon(Icons.chevron_right_rounded, color: context.muted),
         ]),
       ),
     );

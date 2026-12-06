@@ -37,5 +37,6 @@ class AppLocalizations extends ChangeNotifier {
 
   /// Singulier ou pluriel selon [n] (clés `key_one` / `key_many`).
   String plural(String key, int n) =>
-      t(n > 1 ? '${key}_many' : '${key}_one', {'n': n});
+      // Français : 0 et 1 au singulier ; anglais : seul 1 est au singulier.
+      t((_lang == 'fr' ? n > 1 : n != 1) ? '${key}_many' : '${key}_one', {'n': n});
 }

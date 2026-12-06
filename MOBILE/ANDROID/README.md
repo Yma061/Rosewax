@@ -1,13 +1,13 @@
 # Rosewax — Android
 
-Écoute hors-ligne les playlists synchronisées depuis le serveur desktop.
+Écoute hors ligne, sur ton téléphone, les playlists de Rosewax sur ton PC.
 
 ## Téléchargement
 
-Dernière version : **v2.0.0**  
+Dernière version : **v3.1.0**  
 **[⬇ Télécharger l'APK](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.apk)**
 
-> Android 8.0 ou supérieur requis.
+> Android 8.0 ou supérieur requis. Rosewax doit aussi être installé sur le PC ([Rosewax.exe](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.exe)).
 
 ### Installation
 
@@ -19,21 +19,36 @@ Dernière version : **v2.0.0**
 
 ## Fonctionnalités
 
-- Bibliothèque musicale locale
-- Sync Wi-Fi automatique avec le serveur desktop (détection mDNS ou IP manuelle)
-- Interface style Spotify : clique sur une playlist pour voir tous les titres
-- Lecteur plein écran avec slider de progression, boutons prev/pause/next
-- Mini-player persistant en bas de l'écran, cliquable pour ouvrir le lecteur
-- Lecture **100% hors-ligne** une fois synchronisé
-- Thème clair / sombre
+**Bibliothèque et lecture**
+- Tes playlists avec leurs pochettes, titres, artistes et durées
+- Lecteur plein écran : lecture aléatoire, répétition (playlist ou titre), glisser sur la pochette pour changer de titre
+- Mini-lecteur en bas de l'écran
+- Lecture **100 % hors ligne** une fois les titres copiés
+
+**Gestion des playlists** (les modifications restent sur le téléphone, le PC n'est pas touché)
+- Crée tes propres playlists (bouton **+** de la Bibliothèque), renomme-les, supprime-les
+- Ajoute des titres déjà sur le téléphone (sans place en plus) ou depuis les playlists du PC
+- Retire un titre (avec **Annuler**) : il libère sa place et n'est pas remis à la synchro suivante
+- Change l'ordre des titres par appui long
+
+**Synchro Wi-Fi**
+- Le PC est trouvé tout seul sur le même Wi-Fi (sinon, adresse à saisir à la main)
+- Copie une playlist entière, ou touche une playlist pour n'en choisir que certains titres
+- Les titres déjà sur le téléphone ne sont pas recopiés
+- **Écoute sans télécharger** : joue une playlist du PC en Wi-Fi, sans rien copier
+
+**Gain de place**
+- Qualité au choix dans les **Réglages** : originale, 128 kbps ou 96 kbps (environ un tiers ou moitié de place en moins ; c'est le PC qui convertit)
+- Place à copier et place libre affichées avant la synchro, avec un avertissement si ça ne rentre pas
+
+**Réglages** : thème clair / sombre, français / anglais (au premier lancement, la langue du téléphone), place occupée par la musique.
 
 ---
 
 ## Utilisation
 
-1. Lance **Rosewax.exe** sur ton PC ([télécharger](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.exe))
-2. Télécharge une playlist YouTube depuis l'app desktop (YouTube → MP3)
-3. Connecte ton téléphone et ton PC au **même Wi-Fi**
-4. Ouvre l'app → **Sync bureau** → **Détecter automatiquement**
-5. Sélectionne ta playlist → **Synchroniser**
-6. Clique sur la playlist → choisis un titre → écoute hors-ligne 🎧
+1. Lance **Rosewax.exe** sur ton PC et ajoute une playlist (lien Spotify, Deezer, Apple Music, SoundCloud, YouTube ou fichier Excel)
+2. Connecte ton téléphone au **même Wi-Fi** que le PC (pas en 4G/5G)
+3. Ouvre l'app → onglet **Synchro** : ton PC est trouvé tout seul
+4. Coche des playlists → **Synchroniser**, ou touche une playlist pour choisir ses titres ou l'écouter en Wi-Fi
+5. Onglet **Bibliothèque** → choisis une playlist → écoute hors ligne 🎧

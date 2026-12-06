@@ -4,7 +4,7 @@ Application Windows avec interface graphique pour télécharger et gérer des pl
 
 ## Téléchargement
 
-Dernière version : **v2.0.0**  
+Dernière version : **v3.1.0**  
 **[⬇ Télécharger Rosewax.exe](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.exe)**
 
 > Windows uniquement — aucune installation requise, double-cliquez pour lancer.
@@ -43,12 +43,19 @@ Colle le lien d'une playlist publique : le service est reconnu automatiquement.
 Glisse un fichier `.xlsx` : choix de la feuille, de la colonne et de la première ligne, puis téléchargement en MP3 dans l'ordre du fichier.
 
 ### 🎧 Bibliothèque et lecteur
-Toutes les playlists téléchargées, avec un lecteur intégré (lecture, suivant, précédent, volume) et la suppression d'une playlist.
+Toutes les playlists téléchargées, avec leurs pochettes et un lecteur intégré (lecture, suivant, précédent, aléatoire, répétition, volume), une recherche dans tous les titres et la suppression d'une playlist.
+Les playlists téléchargées avec une ancienne version peuvent récupérer leurs pochettes manquantes avec **Ajouter les pochettes**.
 
 ### 📱 Synchro téléphone (serveur Wi-Fi intégré)
 - L'app Android détecte l'ordinateur automatiquement sur le même Wi-Fi.
-- L'écran Synchro affiche l'adresse de l'ordinateur et un QR code qui ouvre le lecteur web sur le téléphone.
+- L'écran Synchro affiche l'adresse de l'ordinateur et un QR code qui ouvre le lecteur web sur le téléphone (le téléphone doit être sur le Wi-Fi, pas en 4G/5G).
+- L'app Android peut copier une version allégée de chaque titre (128 ou 96 kbps, convertie à la volée par l'ordinateur) pour gagner de la place sur le téléphone, ou écouter une playlist en Wi-Fi sans rien copier.
 - Les commandes de l'app de bureau (téléchargements, ouverture de dossiers) ne sont accessibles que depuis l'ordinateur lui-même.
+
+### 🌐 Langues
+Les deux apps existent en **français** et en **anglais**.
+- **Windows** : **Paramètres → Langue**, puis **Français** ou **English**.
+- **Android** : au premier lancement, l'app prend la langue du téléphone (français si le téléphone est en français, anglais sinon). Pour la changer : **Réglages → Apparence → Langue**, puis **FR** ou **EN**. Le choix est gardé en mémoire.
 
 ---
 

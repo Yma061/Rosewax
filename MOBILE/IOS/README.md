@@ -1,12 +1,5 @@
 # Rosewax — iOS
 
-> Version iOS en cours de développement.
+> Pas d'application iOS pour l'instant.
 
-Cette application sera développée avec **React Native** ou **Flutter** pour être disponible sur iPhone/iPad.
-
-## Fonctionnalités prévues
-- Streaming → YouTube (Deezer, Spotify, SoundCloud, Apple Music)
-- YouTube → MP3
-- Excel → MP3
-- Interface FR / EN
-- Thème clair / sombre
+Sur iPhone, utilise le **lecteur web** : dans Rosewax sur le PC, ouvre **Synchro téléphone** et scanne le QR code avec l'appareil photo de l'iPhone (l'iPhone doit être sur le même Wi-Fi que le PC, pas en 4G/5G). Les playlists du PC s'écoutent alors dans Safari.
