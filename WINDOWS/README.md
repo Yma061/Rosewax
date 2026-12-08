@@ -96,4 +96,4 @@ Python · pywebview (WebView2) · HTML/CSS · yt-dlp · FastAPI · uvicorn · yt
 
 ## License
 
-[MIT](LICENSE) © 2026 Yma061
+[MIT](../LICENSE) © 2026 Yma061

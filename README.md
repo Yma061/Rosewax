@@ -1,62 +1,80 @@
 # 🎵 Rosewax
 
-Récupère tes playlists Spotify, Deezer, Apple Music, SoundCloud ou YouTube en MP3 sur PC, et écoute-les hors-ligne sur Android.
+**English** · [Français](README_FR.md) · [Español](README_ES.md) · [Deutsch](README_DE.md) · [Italiano](README_IT.md)
+
+Get your Spotify, Deezer, Apple Music, SoundCloud or YouTube playlists as MP3 on your PC, and listen to them offline on Android.
+
+🌐 Website: [rosewax.fr](https://rosewax.fr)
 
 ---
 
-## ⬇️ Téléchargements
+## ⬇️ Downloads
 
-| Plateforme | Lien |
+| Platform | Link |
 |---|---|
-| 🖥️ **Windows** (app desktop) | [Rosewax.exe](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.exe) |
-| 📱 **Android** (app mobile) | [Rosewax.apk](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.apk) |
+| 🖥️ **Windows** (desktop app) | [Rosewax.exe](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.exe) |
+| 📱 **Android** (mobile app) | [Rosewax.apk](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.apk) |
 
 ---
 
-## 🔄 Comment ça marche ?
+## 🔄 How does it work?
 
-1. Lance **Rosewax.exe** sur ton PC
-2. **Ajouter une playlist** → colle le lien d'une playlist publique (ou glisse un fichier Excel) → les MP3 arrivent dans ta bibliothèque
-3. Écoute-les directement dans l'app, ou ouvre **Synchro téléphone** pour voir l'adresse de ton PC
-4. Connecte ton téléphone et ton PC au **même Wi-Fi**
-5. Ouvre l'app Android → onglet **Synchro** : ton PC est trouvé tout seul
-6. Coche tes playlists → **Synchroniser** (ou touche une playlist pour n'en copier que certains titres, ou l'écouter en Wi-Fi sans rien copier)
-7. Ouvre la playlist dans la **Bibliothèque** → écoute **hors-ligne** 🎧
+1. Launch **Rosewax.exe** on your PC
+2. **Add a playlist** → paste the link of a public playlist (or drop an Excel file) → the MP3s land in your library
+3. Listen to them right in the app, or open **Phone sync** to see your PC's address
+4. Connect your phone and your PC to the **same Wi-Fi**
+5. Open the Android app → **Sync** tab: your PC is found automatically
+6. Tick your playlists → **Sync** (or tap a playlist to copy only some tracks, or to play it over Wi-Fi without copying anything)
+7. Open the playlist in the **Library** → listen **offline** 🎧
 
-> Le téléphone doit être sur le **Wi-Fi**, pas en 4G/5G.
-
----
-
-## 📱 App mobile
-
-- **Bibliothèque** : tes playlists avec leurs pochettes, titres et artistes
-- **Gestion des playlists** : crée tes propres playlists, ajoute ou retire des titres, change leur ordre (appui long). Les modifications restent sur le téléphone, le PC n'est pas touché
-- **Synchro Wi-Fi** : le PC est trouvé tout seul ; copie une playlist entière ou seulement certains titres ; ce qui est déjà sur le téléphone n'est pas recopié
-- **Gain de place** : qualité réduite au choix (128 ou 96 kbps, environ un tiers ou moitié de place en moins), place nécessaire et place libre affichées avant la synchro
-- **Écoute sans télécharger** : joue une playlist du PC en Wi-Fi, sans rien copier
-- **Lecteur** : plein écran, lecture aléatoire, répétition, mini-lecteur
-- Lecture **100% hors-ligne** une fois copié, thème clair / sombre, français / anglais
+> The phone must be on **Wi-Fi**, not on 4G/5G.
 
 ---
 
-## ⚠️ Prérequis
+## 📱 Mobile app
 
-- **Windows 10/11** — aucune installation requise, double-cliquez pour lancer
-- **Android 8.0** ou supérieur
-
----
-
-## 📦 Installation Android
-
-1. Télécharge le fichier `.apk`
-2. Sur ton téléphone : **Paramètres → Sécurité → Autoriser les sources inconnues**
-3. Ouvre le fichier APK et installe
+- **Library**: your playlists with their cover art, titles and artists
+- **Playlist management**: create your own playlists, add or remove tracks, reorder them (long press). Changes stay on the phone, the PC is not touched
+- **Wi-Fi sync**: the PC is found automatically; copy a whole playlist or only some tracks; what is already on the phone is not copied again
+- **Space saving**: optional lower quality (128 or 96 kbps, roughly a third to half less space), space needed and free space shown before syncing
+- **Listen without downloading**: play a playlist from the PC over Wi-Fi, without copying anything
+- **Player**: full screen, shuffle, repeat, mini player
+- **100% offline** playback once copied, light / dark theme, French / English
 
 ---
 
-## ⚖️ Avertissement
+## ⚠️ Requirements
 
-Rosewax est un projet personnel, sans lien avec Spotify, Deezer, YouTube, SoundCloud ni Apple.
-Il lit des informations publiques (titres, artistes, durées) et recherche les morceaux sur YouTube Music.
-Télécharger du contenu protégé peut être contraire aux conditions d'utilisation de ces services et au droit d'auteur :
-chaque utilisateur est responsable de l'usage qu'il en fait. Réservez-le à un usage personnel, pour des contenus dont vous avez le droit de disposer.
+- **Windows 10/11**: no installation needed, just double-click to launch
+- **Android 8.0** or later
+
+---
+
+## 📦 Android installation
+
+1. Download the `.apk` file
+2. On your phone: **Settings → Security → Allow unknown sources**
+3. Open the APK file and install it
+
+---
+
+## 📚 More details
+
+- [Windows app](WINDOWS/README.md) (features, building from source)
+- [Android app](MOBILE/ANDROID/README.md) · [Flutter code](MOBILE/playlist_app/README.md)
+- [iPhone](MOBILE/IOS/README.md) (web player)
+
+---
+
+## ⚖️ Disclaimer
+
+Rosewax is a personal project, not affiliated with Spotify, Deezer, YouTube, SoundCloud or Apple.
+It reads public information (titles, artists, durations) and looks for the tracks on YouTube Music.
+Downloading protected content may go against the terms of use of these services and against copyright law:
+each user is responsible for how they use it. Keep it for personal use, with content you have the right to use.
+
+---
+
+## 📄 License
+
+[MIT](LICENSE) © 2026 Yma061

@@ -89,3 +89,9 @@ pyinstaller Rosewax.spec
 ## Technologies
 
 Python · pywebview (WebView2) · HTML/CSS · yt-dlp · FastAPI · uvicorn · ytmusicapi · Deezer API · Spotify · SoundCloud · Apple Music · mutagen · openpyxl · PyInstaller
+
+---
+
+## Licence
+
+[MIT](../LICENSE) © 2026 Yma061
