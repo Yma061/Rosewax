@@ -94,6 +94,12 @@ Python · pywebview (WebView2) · HTML/CSS · yt-dlp · FastAPI · uvicorn · yt
 
 ---
 
+## Credits
+
+Logo drawn by **[@44_emmy.b](https://www.instagram.com/44_emmy.b/)** on Instagram. The logo belongs to its artist and is not covered by the code's MIT license.
+
+---
+
 ## License
 
 [MIT](../LICENSE) © 2026 Yma061

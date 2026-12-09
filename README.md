@@ -78,3 +78,10 @@ each user is responsible for how they use it. Keep it for personal use, with con
 ## 📄 License
 
 [MIT](LICENSE) © 2026 Yma061
+
+---
+
+## 🎨 Crédits
+
+Logo dessiné par **[@44_emmy.b](https://www.instagram.com/44_emmy.b/)** sur Instagram.
+Le logo reste l'œuvre de son autrice : il n'est pas couvert par la licence MIT du code.
