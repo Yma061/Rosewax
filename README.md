@@ -39,6 +39,8 @@ Get your Spotify, Deezer, Apple Music, SoundCloud or YouTube playlists as MP3 on
 - **Space saving**: optional lower quality (128 or 96 kbps, roughly a third to half less space), space needed and free space shown before syncing
 - **Listen without downloading**: play a playlist from the PC over Wi-Fi, without copying anything
 - **Player**: full screen, shuffle, repeat, mini player
+- **Favorites and smart playlists**: like a track on the PC, the phone or the web player; Favorites, Most played, Recently added and Rediscover are built automatically
+- **Normalized volume and synced lyrics**, prepared by the PC
 - **100% offline** playback once copied, light / dark theme, French / English
 
 ---

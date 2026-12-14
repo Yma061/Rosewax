@@ -136,7 +136,7 @@
           <div class="art" data-art data-big></div>
           <p class="kicker" data-np="from"></p>
           <h1 class="now-title" data-np="title"></h1>
-          <div class="now-artist" data-np="artist"></div>
+          <div class="now-artist-row"><div class="now-artist" data-np="artist"></div><button class="icon-btn fav-btn" data-act="fav" data-i18n-title="now.fav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-fav-ico><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button></div>
           <div class="seek big"><span data-np="cur">0:00</span><input type="range" data-seek min="0" max="1000" value="0"><span data-np="dur">0:00</span></div>
           <div class="now-controls">
             <button class="icon-btn toggle" data-act="shuffle" data-i18n-title="now.shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
@@ -148,8 +148,12 @@
           <p class="shortcuts" data-i18n="now.keys"></p>
         </div>
         <div class="card queue-card">
-          <div class="queue-head"><h2 data-i18n="now.queue"></h2><span class="pill" id="queue-count"></span></div>
+          <div class="queue-head">
+            <div class="segmented small" id="queue-tabs"><button data-tab="queue" data-i18n="now.queue"></button><button data-tab="lyrics" data-i18n="now.lyrics"></button></div>
+            <span class="pill" id="queue-count"></span>
+          </div>
           <div class="list" id="queue"></div>
+          <div class="lyrics" id="lyrics" hidden></div>
         </div>
       </div>
     </section>
@@ -241,6 +245,10 @@
           <div class="segmented" id="theme-switch"><button data-theme="dark" data-i18n="set.dark"></button><button data-theme="light" data-i18n="set.light"></button></div>
         </div>
         <div class="setting">
+          <div><div style="font-weight:600" data-i18n="set.normalize"></div><div class="sub" data-i18n="set.normalize.sub"></div></div>
+          <div class="segmented" id="norm-switch"><button data-norm="1" data-i18n="set.on"></button><button data-norm="0" data-i18n="set.off"></button></div>
+        </div>
+        <div class="setting">
           <div><div style="font-weight:600" data-i18n="set.folder"></div><div class="sub selectable" id="music-dir">…</div></div>
           <button class="btn btn-ghost btn-sm" id="open-music" data-i18n="set.open"></button>
         </div>
@@ -251,10 +259,13 @@
 
   <!-- ── Lecteur ────────────────────────────────────────────────────── -->
   <footer class="player hidden" id="player">
-    <button class="now" id="open-now" data-i18n-title="now.open">
-      <div class="cover" data-art></div>
-      <div style="min-width:0;text-align:left"><div class="title" data-np="title"></div><div class="sub" data-np="artist"></div></div>
-    </button>
+    <div class="now-wrap">
+      <button class="now" id="open-now" data-i18n-title="now.open">
+        <div class="cover" data-art></div>
+        <div style="min-width:0;text-align:left"><div class="title" data-np="title"></div><div class="sub" data-np="artist"></div></div>
+      </button>
+      <button class="icon-btn fav-btn" data-act="fav" data-i18n-title="now.fav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-fav-ico><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button>
+    </div>
     <div class="controls">
       <div class="btns">
         <button class="icon-btn toggle" data-act="shuffle" data-i18n-title="now.shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
@@ -281,6 +292,7 @@
 <div class="toast" id="toast"></div>
 <audio id="audio" preload="metadata"></audio>
 
-<script src="app.js"></script>
+<script src="smart.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

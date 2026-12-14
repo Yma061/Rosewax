@@ -48,6 +48,20 @@ const I18N = {
     "lib.tracks": "{n} titres · {size}", "lib.play": "Tout lire", "lib.delete": "Supprimer",
     "lib.confirm": "Supprimer la playlist « {name} » et ses fichiers ?", "lib.deleted": "Playlist supprimée",
     "lib.covers": "Ajouter les pochettes ({n})", "lib.coversTip": "{n} titre(s) sans pochette : les retrouver sur YouTube Music",
+    "lib.enrich": "Volume et paroles ({n})", "lib.enrichTip": "{n} titre(s) sans volume normalisé ou sans paroles : les analyser",
+    "job.enrichSub": "Volume et paroles", "job.enrichDone": "{done} titre(s) analysé(s) · {fail} échec(s)",
+    "smart.group": "Intelligentes", "smart.groupPl": "Vos playlists", "smart.kicker": "Playlist intelligente",
+    "smart.fav": "Favoris", "smart.top": "Les plus écoutés", "smart.recent": "Ajoutés récemment", "smart.rediscover": "À redécouvrir",
+    "smart.fav.d": "Les titres aimés, sur le PC et sur vos téléphones.",
+    "smart.top.d": "Vos 50 titres les plus écoutés, tous appareils confondus.",
+    "smart.recent.d": "Les titres téléchargés ces 30 derniers jours.",
+    "smart.rediscover.d": "Des titres jamais écoutés ou oubliés depuis 2 mois. Change chaque jour.",
+    "smart.plays": "{n} écoute(s)",
+    "now.fav": "Favori", "now.favOn": "Ajouté aux favoris", "now.favOff": "Retiré des favoris",
+    "now.lyrics": "Paroles", "now.noLyrics": "Pas de paroles pour ce titre.",
+    "now.lyricsTodo": "Paroles pas encore cherchées : utilisez « Volume et paroles » dans la Bibliothèque.",
+    "set.normalize": "Volume normalisé", "set.normalize.sub": "Tous les titres au même niveau sonore (après « Volume et paroles »).",
+    "set.on": "Activé", "set.off": "Désactivé",
     "job.coversSub": "Pochettes manquantes", "job.coversDone": "{done} pochette(s) ajoutée(s) · {fail} introuvable(s)",
     "sync.kicker": "Synchro téléphone", "sync.title": "Envoyez vos playlists sur Android",
     "sync.lead": "Le téléphone et l’ordinateur doivent être connectés au même réseau Wi-Fi. Rien ne passe par Internet.",
@@ -116,6 +130,20 @@ const I18N = {
     "lib.tracks": "{n} tracks · {size}", "lib.play": "Play all", "lib.delete": "Delete",
     "lib.confirm": "Delete the playlist “{name}” and its files?", "lib.deleted": "Playlist deleted",
     "lib.covers": "Add cover art ({n})", "lib.coversTip": "{n} track(s) without cover art: find them on YouTube Music",
+    "lib.enrich": "Volume & lyrics ({n})", "lib.enrichTip": "{n} track(s) without normalized volume or lyrics: analyze them",
+    "job.enrichSub": "Volume & lyrics", "job.enrichDone": "{done} track(s) analyzed · {fail} failed",
+    "smart.group": "Smart", "smart.groupPl": "Your playlists", "smart.kicker": "Smart playlist",
+    "smart.fav": "Favorites", "smart.top": "Most played", "smart.recent": "Recently added", "smart.rediscover": "Rediscover",
+    "smart.fav.d": "Tracks you liked, on the PC and on your phones.",
+    "smart.top.d": "Your 50 most played tracks, across all devices.",
+    "smart.recent.d": "Tracks downloaded in the last 30 days.",
+    "smart.rediscover.d": "Tracks never played or forgotten for 2 months. Changes every day.",
+    "smart.plays": "{n} play(s)",
+    "now.fav": "Favorite", "now.favOn": "Added to favorites", "now.favOff": "Removed from favorites",
+    "now.lyrics": "Lyrics", "now.noLyrics": "No lyrics for this track.",
+    "now.lyricsTodo": "Lyrics not looked up yet: use “Volume & lyrics” in the Library.",
+    "set.normalize": "Normalized volume", "set.normalize.sub": "Every track at the same loudness (after “Volume & lyrics”).",
+    "set.on": "On", "set.off": "Off",
     "job.coversSub": "Missing cover art", "job.coversDone": "{done} cover(s) added · {fail} not found",
     "sync.kicker": "Phone sync", "sync.title": "Send your playlists to Android",
     "sync.lead": "Your phone and computer must be on the same Wi-Fi network. Nothing goes through the Internet.",
@@ -270,16 +298,16 @@ function renderJob() {
   }
   card.hidden = false;
 
-  const covers = job.kind === "covers";
+  const covers = job.kind === "covers", enriching = job.kind === "enrich";
   const doneN = job.ok + job.failed;
   const pct = job.total ? Math.round((doneN / job.total) * 100) : 0;
   $("#job-title").textContent = job.name || t("job.reading");
-  $("#job-sub").textContent = covers ? t("job.coversSub") : t("job.sub", { svc: job.service_name });
+  $("#job-sub").textContent = covers ? t("job.coversSub") : enriching ? t("job.enrichSub") : t("job.sub", { svc: job.service_name });
   $("#job-bar").style.width = `${job.status === "preparing" ? 4 : pct}%`;
   $("#job-stats").textContent =
     job.status === "preparing" ? t("job.reading")
     : running(job) ? t("job.stats", { done: doneN, total: job.total, fail: job.failed, eta: fmtEta(job) })
-    : t(covers ? "job.coversDone" : "job.doneStats", { done: job.ok, fail: job.failed });
+    : t(covers ? "job.coversDone" : enriching ? "job.enrichDone" : "job.doneStats", { done: job.ok, fail: job.failed });
 
   const msg = $("#job-msg");
   const finished = !running(job);
@@ -405,6 +433,7 @@ function updateStartButtons() {
   $("#xl-start").disabled = busy || !xlData || !$("#xl-name").value.trim();
   $("#start").disabled = busy;
   if ($("#get-covers")) $("#get-covers").disabled = busy;
+  if ($("#get-enrich")) $("#get-enrich").disabled = busy;
 }
 drop.addEventListener("click", () => $("#xl-file").click());
 drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#xl-file").click(); } });
@@ -432,7 +461,7 @@ const cleanName = n => n.replace(/^\d+\s*-\s*/, "");
 
 async function loadLibrary() {
   try { library = await (await fetch("/api/library")).json(); } catch { library = []; }
-  if (!current || !library.find(p => p.name === current)) current = library[0]?.name ?? null;
+  if (!current || (!current.startsWith("smart:") && !library.find(p => p.name === current))) current = library[0]?.name ?? null;
   renderLibrary();
 }
 function trackRow(tr, k, attrs) {
@@ -451,7 +480,13 @@ function renderLibrary() {
     $("#pl-list").innerHTML = ""; $("#pl-detail").innerHTML = `<div class="empty">${t("lib.empty")}</div>`; return;
   }
   const q = $("#lib-q").value.trim().toLowerCase();
-  $("#pl-list").innerHTML = library.map(p => `<button class="pl ${!q && p.name === current ? "active" : ""}" data-pl="${esc(p.name)}">
+  const smart = smartPlaylists(library);
+  if (current?.startsWith("smart:") && !smart.find(s => s.id === current)) current = library[0].name;
+  const smartHtml = smart.map(s => `<button class="pl ${!q && s.id === current ? "active" : ""}" data-pl="${s.id}">
+      <span class="cover smart">${SMART_ICONS[s.id]}</span>
+      <span style="min-width:0"><span class="title" style="display:block;font-weight:600">${esc(t(s.id.replace(":", ".")))}</span>
+      <span class="sub muted" style="font-size:13px">${t("lib.tracks", { n: s.tracks.length, size: t("lib.duration", { m: Math.round(s.tracks.reduce((d, x) => d + (x.duration || 0), 0) / 60) }) })}</span></span></button>`).join("");
+  $("#pl-list").innerHTML = (smart.length ? `<div class="pl-group">${t("smart.group")}</div>${smartHtml}<div class="pl-group">${t("smart.groupPl")}</div>` : "") + library.map(p => `<button class="pl ${!q && p.name === current ? "active" : ""}" data-pl="${esc(p.name)}">
       <span class="cover">${artHtml({ ...p.tracks.find(x => x.cover) || p.tracks[0], pl: p.name })}</span>
       <span style="min-width:0"><span class="title" style="display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</span>
       <span class="sub muted" style="font-size:13px">${t("lib.tracks", { n: p.tracks.length, size: fmtSize(p.tracks.reduce((s, x) => s + x.size, 0)) })}</span></span></button>`).join("");
@@ -468,10 +503,14 @@ function renderLibrary() {
     return;
   }
 
+  const sp = smart.find(s => s.id === current);
+  if (sp) { renderSmart(sp); return; }
+
   const pl = library.find(p => p.name === current);
   const tracks = pl.tracks.map(tr => ({ ...tr, pl: pl.name }));
   const dur = tracks.reduce((s, x) => s + (x.duration || 0), 0);
   const noCover = tracks.filter(x => !x.cover).length;
+  const toEnrich = tracks.filter(needsEnrich).length;
   $("#pl-detail").innerHTML = `<div class="card">
     <div class="pl-head">
       <div class="cover big">${artHtml(tracks.find(x => x.cover) || tracks[0])}</div>
@@ -480,11 +519,14 @@ function renderLibrary() {
         <div class="pl-actions"><button class="btn btn-primary btn-sm" id="play-all"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${t("lib.play")}</button>
         <button class="btn btn-ghost btn-sm" id="shuffle-all">${t("lib.shuffle")}</button>
         ${noCover ? `<button class="btn btn-ghost btn-sm" id="get-covers" title="${esc(t("lib.coversTip", { n: noCover }))}">${t("lib.covers", { n: noCover })}</button>` : ""}
+        ${toEnrich ? `<button class="btn btn-ghost btn-sm" id="get-enrich" title="${esc(t("lib.enrichTip", { n: toEnrich }))}">${t("lib.enrich", { n: toEnrich })}</button>` : ""}
         <button class="btn btn-danger btn-sm" id="del-pl">${t("lib.delete")}</button></div></div>
     </div>
     <div class="list">${tracks.map((tr, k) => trackRow(tr, k, `data-k="${k}"`)).join("")}</div></div>`;
   $("#get-covers")?.addEventListener("click", () =>
     startJob(() => api(`/api/library/${encodeURIComponent(pl.name)}/covers`, { method: "POST" }), "library"));
+  $("#get-enrich")?.addEventListener("click", () =>
+    startJob(() => api(`/api/library/${encodeURIComponent(pl.name)}/enrich`, { method: "POST" }), "library"));
   updateStartButtons();
   $("#play-all").addEventListener("click", () => { if (shuffle) toggleShuffle(); playFrom(pl, 0); });
   $("#shuffle-all").addEventListener("click", () => {
@@ -500,6 +542,37 @@ function renderLibrary() {
 }
 $("#lib-q").addEventListener("input", () => renderLibrary());
 
+const SMART_ICONS = {
+  "smart:fav": '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+  "smart:top": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>',
+  "smart:recent": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  "smart:rediscover": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg>',
+};
+
+/** Détail d'une playlist intelligente : lecture seule (pas de pochettes à chercher ni de suppression). */
+function renderSmart(sp) {
+  const tracks = sp.tracks;
+  const dur = tracks.reduce((s, x) => s + (x.duration || 0), 0);
+  const row = (tr, k) => sp.id === "smart:top"
+    ? trackRow(tr, k, `data-k="${k}"`).replace('<span class="dur">', `<span class="plays">${t("smart.plays", { n: tr.plays })}</span><span class="dur">`)
+    : trackRow(tr, k, `data-k="${k}"`);
+  $("#pl-detail").innerHTML = `<div class="card">
+    <div class="pl-head">
+      <div class="cover big smart">${SMART_ICONS[sp.id]}</div>
+      <div><p class="kicker" style="margin:0">${t("smart.kicker")}</p><h2>${esc(t(sp.id.replace(":", ".")))}</h2>
+        <div class="muted" style="font-size:14px">${esc(t(sp.id.replace(":", ".") + ".d"))} · ${t("lib.tracks", { n: tracks.length, size: t("lib.duration", { m: Math.round(dur / 60) }) })}</div>
+        <div class="pl-actions"><button class="btn btn-primary btn-sm" id="play-all"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${t("lib.play")}</button>
+        <button class="btn btn-ghost btn-sm" id="shuffle-all">${t("lib.shuffle")}</button></div></div>
+    </div>
+    <div class="list">${tracks.map(row).join("")}</div></div>`;
+  $("#play-all").addEventListener("click", () => { if (shuffle) toggleShuffle(); playList(tracks, 0); });
+  $("#shuffle-all").addEventListener("click", () => {
+    if (!shuffle) { shuffle = true; store.set("shuffle", "1"); }
+    playList(tracks, Math.floor(Math.random() * tracks.length));
+  });
+  $$("#pl-detail .track").forEach(r => r.addEventListener("click", () => playList(tracks, +r.dataset.k)));
+}
+
 // ── Lecteur ─────────────────────────────────────────────────────────────────
 // queue : titres de la file ; order : ordre de lecture (mélangé ou non) ; pos : position dans order.
 const audio = $("#audio");
@@ -512,6 +585,25 @@ let order = [], pos = -1;
 let shuffle = store.get("shuffle", "0") === "1";
 let repeat = store.get("repeat", "off");          // off | all | one
 let lastVolume = +store.get("volume", "80");
+let curVolume = lastVolume;
+let normalize = store.get("normalize", "1") === "1";
+const needsEnrich = x => x.gain == null || (x.lyrics === "todo" && !!x.title && !!x.artist);
+
+// Volume normalisé (tags ReplayGain, référence -18 LUFS) : +4 dB de préampli pour viser
+// -14 LUFS comme les services de streaming ; titre pas encore analysé : -9 dB, valeur typique.
+const PREAMP_DB = 4, DEFAULT_GAIN_DB = -9;
+function gainFactor(tr) {
+  if (!normalize || !tr) return 1;
+  let f = 10 ** (((tr.gain ?? DEFAULT_GAIN_DB) + PREAMP_DB) / 20);
+  if (tr.peak) f = Math.min(f, 1 / tr.peak);
+  return Math.min(1, f);
+}
+function applyVolume() { audio.volume = (curVolume / 100) * gainFactor(nowTrack()); }
+function setNormalize(on) {
+  normalize = on; store.set("normalize", on ? "1" : "0");
+  $$("#norm-switch button").forEach(b => b.classList.toggle("on", (b.dataset.norm === "1") === on));
+  applyVolume();
+}
 
 const trackTitle = tr => tr.title || cleanName(tr.name);
 const coverUrl = tr => tr.cover ? `/api/cover/${encodeURIComponent(tr.pl)}/${encodeURIComponent(tr.file)}` : null;
@@ -536,9 +628,43 @@ function shuffleOrder(startIndex) {
   order = [startIndex, ...rest]; pos = 0;
 }
 
+// ── Favoris et écoutes (partagés avec les téléphones par le PC) ────────────────
+const trackKey = tr => `${tr.pl}/${tr.file}`;
+let playCounted = false;
+const postJson = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
+
+/** Applique les stats renvoyées par le PC à toutes les copies du titre (file, bibliothèque). */
+function applyStats(key, s) {
+  for (const x of [...queue, ...library.flatMap(p => p.tracks.map(tr => Object.assign(tr, { pl: tr.pl || p.name })))])
+    if (trackKey(x) === key) Object.assign(x, { fav: s.fav, plays: s.plays, last: s.last });
+  if (current?.startsWith("smart:")) renderLibrary(); // Favoris, Les plus écoutés…
+}
+async function toggleFav() {
+  const tr = nowTrack(); if (!tr) return;
+  const key = trackKey(tr), fav = !tr.fav;
+  applyStats(key, { fav, plays: tr.plays || 0, last: tr.last || 0 });
+  renderFav();
+  toast(t(fav ? "now.favOn" : "now.favOff"));
+  try { applyStats(key, await postJson("/api/stats/fav", { key, fav })); } catch {}
+}
+function renderFav() {
+  const tr = nowTrack();
+  $$("[data-act=fav]").forEach(b => b.classList.toggle("on", !!(tr && tr.fav)));
+}
+/** Une écoute compte quand la moitié du titre (ou 4 minutes) a été jouée. */
+function countPlay() {
+  const tr = nowTrack();
+  if (playCounted || !tr || !audio.duration || audio.currentTime < Math.min(audio.duration / 2, 240)) return;
+  playCounted = true;
+  const key = trackKey(tr);
+  postJson("/api/stats/play", { key }).then(s => applyStats(key, s)).catch(() => {});
+}
+
 function playCurrent() {
   const tr = nowTrack(); if (!tr) return;
+  playCounted = false;
   audio.src = `/music/${encodeURIComponent(tr.pl)}/${encodeURIComponent(tr.file)}`;
+  applyVolume();
   audio.play().catch(() => {});
   $("#player").classList.remove("hidden");
   renderNow();
@@ -570,7 +696,7 @@ function cycleRepeat() {
 }
 function setVolume(v) {
   v = Math.max(0, Math.min(100, v));
-  audio.volume = v / 100; audio.muted = false;
+  curVolume = v; applyVolume(); audio.muted = false;
   if (v > 0) { lastVolume = v; store.set("volume", String(v)); }
   $$("[data-vol]").forEach(el => { el.value = v; });
   renderVolIcon();
@@ -581,7 +707,7 @@ function toggleMute() {
   renderVolIcon();
 }
 function renderVolIcon() {
-  const off = audio.muted || audio.volume === 0;
+  const off = audio.muted || curVolume === 0;
   $$("[data-vol-ico]").forEach(el => {
     el.innerHTML = off ? '<path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/>'
                        : '<path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>';
@@ -610,6 +736,9 @@ function renderNow() {
     bd.style.backgroundImage = url ? `url("${url}")` : "var(--grad)";
     bd.classList.add("on");
   }
+
+  loadLyrics(tr);
+  renderFav();
 
   // File d'attente : le titre en cours puis les suivants, dans l'ordre de lecture.
   $("#queue-count").textContent = t("now.count", { n: pos + 1, total: order.length });
@@ -644,7 +773,7 @@ if ("mediaSession" in navigator) {
 }
 
 // Contrôles (présents à la fois dans la barre du bas et dans l'écran « En lecture »)
-const ACTIONS = { play: togglePlay, prev: () => step(-1), next: () => step(1), shuffle: toggleShuffle, repeat: cycleRepeat, mute: toggleMute };
+const ACTIONS = { fav: toggleFav, play: togglePlay, prev: () => step(-1), next: () => step(1), shuffle: toggleShuffle, repeat: cycleRepeat, mute: toggleMute };
 $$("[data-act]").forEach(b => b.addEventListener("click", () => ACTIONS[b.dataset.act]()));
 $$("[data-seek]").forEach(el => el.addEventListener("input", e => {
   if (audio.duration) audio.currentTime = (e.target.value / 1000) * audio.duration;
@@ -662,14 +791,86 @@ const setPlaying = playing => {
 audio.addEventListener("play", () => setPlaying(true));
 audio.addEventListener("pause", () => setPlaying(false));
 audio.addEventListener("ended", () => {
-  if (repeat === "one") { audio.currentTime = 0; audio.play(); return; }
+  if (repeat === "one") { playCounted = false; audio.currentTime = 0; audio.play(); return; }
   if (pos < order.length - 1 || repeat === "all") step(1);
 });
 audio.addEventListener("timeupdate", () => {
   $$("[data-np=cur]").forEach(el => { el.textContent = fmtTime(audio.currentTime); });
   $$("[data-np=dur]").forEach(el => { el.textContent = fmtTime(audio.duration); });
   if (audio.duration) $$("[data-seek]").forEach(el => { el.value = (audio.currentTime / audio.duration) * 1000; });
+  syncLyrics();
+  countPlay();
 });
+
+// ── Paroles ─────────────────────────────────────────────────────────────────
+// Fichier .lrc à côté du MP3 : lignes « [mm:ss.xx] texte » (synchronisées) ou texte simple.
+let lyrics = null, lyricsKey = "", lyricIdx = -1;
+let queueTab = store.get("queueTab", "queue");
+
+function parseLrc(text) {
+  const timed = [], plain = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const stamps = [...raw.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
+    const words = raw.replace(/\[[^\]]*\]/g, "").trim();
+    if (stamps.length) stamps.forEach(m => timed.push({ t: +m[1] * 60 + parseFloat(m[2].replace(":", ".")), text: words }));
+    else if (!/^\[[a-z]+:.*\]$/i.test(raw.trim())) plain.push({ t: null, text: words });
+  }
+  return timed.length ? { synced: true, lines: timed.sort((a, b) => a.t - b.t) } : { synced: false, lines: plain };
+}
+
+async function loadLyrics(tr) {
+  const key = `${tr.pl}/${tr.file}`;
+  if (key === lyricsKey) return;
+  lyricsKey = key; lyrics = null; lyricIdx = -1;
+  if (tr.lyrics === "synced" || tr.lyrics === "plain") {
+    try {
+      const r = await fetch(`/api/lyrics/${encodeURIComponent(tr.pl)}/${encodeURIComponent(tr.file)}`);
+      if (r.ok && key === lyricsKey) lyrics = parseLrc(await r.text());
+    } catch {}
+  }
+  if (key === lyricsKey) renderLyrics(tr);
+}
+
+function renderLyrics(tr = nowTrack()) {
+  const box = $("#lyrics");
+  if (!box) return;
+  if (!lyrics || !lyrics.lines.length) {
+    box.innerHTML = `<p class="lyrics-empty">${esc(t(tr && tr.lyrics === "todo" ? "now.lyricsTodo" : "now.noLyrics"))}</p>`;
+    return;
+  }
+  box.classList.toggle("synced", lyrics.synced);
+  box.innerHTML = lyrics.lines.map((l, i) =>
+    `<p class="lyric" data-i="${i}">${l.text ? esc(l.text) : "♪"}</p>`).join("");
+  if (lyrics.synced) $$("#lyrics .lyric").forEach(p => p.addEventListener("click", () => {
+    audio.currentTime = lyrics.lines[+p.dataset.i].t; if (audio.paused) audio.play();
+  }));
+  lyricIdx = -1; syncLyrics();
+}
+
+function syncLyrics() {
+  if (!lyrics || !lyrics.synced) return;
+  const now = audio.currentTime + 0.25;
+  let i = -1;
+  while (i + 1 < lyrics.lines.length && lyrics.lines[i + 1].t <= now) i++;
+  if (i === lyricIdx) return;
+  lyricIdx = i;
+  $$("#lyrics .lyric").forEach((p, k) => { p.classList.toggle("on", k === i); p.classList.toggle("past", k < i); });
+  const cur = $(`#lyrics .lyric[data-i="${i}"]`);
+  if (cur && queueTab === "lyrics" && $("#view-now").classList.contains("active")) cur.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+function setQueueTab(tab) {
+  queueTab = tab; store.set("queueTab", tab);
+  $$("#queue-tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  $("#queue").hidden = tab !== "queue";
+  $("#lyrics").hidden = tab !== "lyrics";
+  $("#queue-count").hidden = tab !== "queue";
+  if (tab === "lyrics") { lyricIdx = -1; syncLyrics(); }
+}
+$$("#queue-tabs button").forEach(b => b.addEventListener("click", () => setQueueTab(b.dataset.tab)));
+$$("#norm-switch button").forEach(b => b.addEventListener("click", () => setNormalize(b.dataset.norm === "1")));
+setQueueTab(queueTab);
+setNormalize(normalize);
 
 // Raccourcis : Espace (lecture/pause), ← → (±5 s), Ctrl+← → (titre précédent/suivant), M (muet)
 document.addEventListener("keydown", e => {

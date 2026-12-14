@@ -45,6 +45,9 @@
       <input id="q" type="search" autocomplete="off" data-i18n-ph="search">
     </div>
     <div id="results" hidden></div>
+    <h2 class="group" id="smart-title" hidden data-i18n="smart"></h2>
+    <div id="smart" class="smart-row"></div>
+    <h2 class="group" id="pl-title" hidden data-i18n="yours"></h2>
     <div id="grid" class="grid"></div>
     <p class="empty" id="empty" hidden data-i18n="empty"></p>
 
@@ -100,12 +103,20 @@
       <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
     </button>
     <span id="sheet-pl"></span>
-    <span class="icon"></span>
+    <button class="icon toggle" id="btn-lyrics" type="button" data-i18n-aria="lyrics">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="17" r="2.5"/><path d="M20.5 17V9"/></svg>
+    </button>
   </div>
   <div class="art huge" id="sheet-art"></div>
+  <div class="lyrics" id="sheet-lyrics" hidden></div>
   <div class="sheet-text">
-    <div class="t" id="sheet-title"></div>
-    <div class="a" id="sheet-artist"></div>
+    <div class="sheet-names">
+      <div class="t" id="sheet-title"></div>
+      <div class="a" id="sheet-artist"></div>
+    </div>
+    <button class="icon fav" id="btn-fav" type="button" data-i18n-aria="fav">
+      <svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+    </button>
   </div>
   <input type="range" id="seek" min="0" max="1000" value="0" data-i18n-aria="seek">
   <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
@@ -128,6 +139,7 @@
 </div>
 
 <audio id="audio" preload="auto"></audio>
+<script src="/app/smart.js"></script>
 <script src="/app/phone/phone.js"></script>
 </body>
 </html>

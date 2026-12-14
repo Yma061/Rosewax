@@ -20,6 +20,8 @@ hiddenimports = [
     # Modules locaux
     'server',
     'jobs',
+    'enrich',
+    'stats',
     'sources',
     'matching',
     'deezer',

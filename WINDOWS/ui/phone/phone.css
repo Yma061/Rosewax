@@ -222,3 +222,41 @@ main { padding: 16px; max-width: 900px; margin: 0 auto; }
 @media (min-width: 700px) {
   .grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 }
+
+/* ---------- Paroles ---------- */
+.lyrics {
+  height: min(78vw, 46vh, 420px); width: 100%; max-width: 520px; margin: 0 auto;
+  overflow-y: auto; padding: 30% 4px; text-align: center;
+  -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+.lyric { margin: 0 0 14px; font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--text); }
+.lyrics.synced .lyric { color: var(--muted); opacity: .5; transition: color .3s, opacity .3s; }
+.lyrics.synced .lyric.past { opacity: .3; }
+.lyrics.synced .lyric.on { color: var(--rose); opacity: 1; }
+.lyrics:not(.synced) { text-align: left; padding: 20px 4px; }
+.lyrics:not(.synced) .lyric { font-size: 16px; font-weight: 500; margin-bottom: 6px; }
+.lyrics-empty { color: var(--muted); text-align: center; margin-top: 30%; }
+
+/* ---------- Favori ---------- */
+.sheet-text { display: flex; align-items: center; gap: 12px; text-align: left; }
+.sheet-names { flex: 1; min-width: 0; }
+.fav { color: var(--muted); }
+.fav svg { width: 26px; height: 26px; }
+.fav.on { color: var(--rose); }
+.fav.on svg { fill: currentColor; }
+
+/* ---------- Playlists intelligentes ---------- */
+.group { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 4px 0 12px; }
+.smart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 26px; }
+.smart-card {
+  display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px;
+  background: var(--bg-2); border: 1px solid var(--line); text-align: left; min-width: 0;
+}
+.smart-card .ico { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center; background: var(--rose-soft); color: var(--rose); }
+.smart-card .ico svg { width: 20px; height: 20px; }
+.smart-card .name { font-weight: 650; font-size: 14px; line-height: 1.2; }
+.smart-card .count { font-size: 12px; color: var(--muted); }
+.art.smart-art { background: var(--rose-soft); color: var(--rose); }
+.art.smart-art svg { width: 44%; height: 44%; }
+.pl-desc { font-size: 13px; color: var(--muted); margin: -8px 0 12px; }

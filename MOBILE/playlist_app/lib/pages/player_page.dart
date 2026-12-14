@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../services/music_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cover_art.dart';
+import '../widgets/lyrics_view.dart';
 import 'library_detail_page.dart' show fmtDuration;
 
 /// Lecteur plein écran.
@@ -16,6 +17,9 @@ class PlayerPage extends StatefulWidget {
 
 class _PlayerPageState extends State<PlayerPage> {
   double? _dragValue; // position pendant qu'on fait glisser le curseur
+
+  /// Paroles à la place de la pochette (gardé d'une ouverture à l'autre).
+  static bool _showLyrics = false;
 
   void _toast(String msg) {
     ScaffoldMessenger.of(context)
@@ -81,12 +85,19 @@ class _PlayerPageState extends State<PlayerPage> {
                             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                     ]),
                   ),
-                  const SizedBox(width: 48),
+                  IconButton(
+                    tooltip: loc.t('lyrics'),
+                    icon: Icon(Icons.lyrics_outlined, color: _showLyrics ? accent : null),
+                    onPressed: () => setState(() => _showLyrics = !_showLyrics),
+                  ),
                 ]),
               ),
               const Spacer(),
 
-              // ── Pochette ────────────────────────────────────────────────
+              // ── Pochette (ou paroles) ───────────────────────────────────
+              if (_showLyrics)
+                LyricsView(track: track, height: artSize + 40)
+              else
               GestureDetector(
                 onHorizontalDragEnd: (d) {
                   final v = d.primaryVelocity ?? 0;
@@ -117,18 +128,32 @@ class _PlayerPageState extends State<PlayerPage> {
               const Spacer(),
 
               // ── Titre, artiste ──────────────────────────────────────────
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(track.displayTitle,
-                      maxLines: 2, overflow: TextOverflow.ellipsis, style: display(24)),
-                  const SizedBox(height: 6),
-                  Text(track.displayArtist ?? loc.t('unknown_artist'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 16, color: context.muted)),
-                ]),
-              ),
+              Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(track.displayTitle,
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: display(24)),
+                    const SizedBox(height: 6),
+                    Text(track.displayArtist ?? loc.t('unknown_artist'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 16, color: context.muted)),
+                  ]),
+                ),
+                if (track.statsKey != null)
+                  IconButton(
+                    iconSize: 30,
+                    tooltip: loc.t('favorite'),
+                    icon: Icon(
+                      music.isFav(track) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                      color: music.isFav(track) ? accent : context.muted,
+                    ),
+                    onPressed: () {
+                      music.toggleFav(track);
+                      _toast(loc.t(music.isFav(track) ? 'fav_on' : 'fav_off'));
+                    },
+                  ),
+              ]),
               const SizedBox(height: 18),
 
               // ── Curseur ─────────────────────────────────────────────────

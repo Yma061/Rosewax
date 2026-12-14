@@ -39,6 +39,8 @@ Hol dir deine Playlists von Spotify, Deezer, Apple Music, SoundCloud oder YouTub
 - **Platz sparen**: wahlweise geringere Qualität (128 oder 96 kbps, etwa ein Drittel bis die Hälfte weniger Platz), benötigter und freier Speicher werden vor dem Sync angezeigt
 - **Hören ohne Download**: spiele eine Playlist vom PC über WLAN ab, ohne etwas zu kopieren
 - **Player**: Vollbild, Zufallswiedergabe, Wiederholen, Mini-Player
+- **Favoriten und intelligente Playlists**: markiere Titel am PC, auf dem Handy oder im Web-Player; Favoriten, Meistgehört, Kürzlich hinzugefügt und Wiederentdecken füllen sich von selbst
+- **Normalisierte Lautstärke und synchronisierte Songtexte**, vom PC vorbereitet
 - **100 % offline** nach dem Kopieren, helles / dunkles Design, Französisch / Englisch
 
 ---

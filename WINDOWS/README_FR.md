@@ -4,7 +4,7 @@ Application Windows avec interface graphique pour télécharger et gérer des pl
 
 ## Téléchargement
 
-Dernière version : **v3.1.0**  
+Dernière version : **v3.2.0**  
 **[⬇ Télécharger Rosewax.exe](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.exe)**
 
 > Windows uniquement — aucune installation requise, double-cliquez pour lancer.
@@ -45,6 +45,12 @@ Glisse un fichier `.xlsx` : choix de la feuille, de la colonne et de la premièr
 ### 🎧 Bibliothèque et lecteur
 Toutes les playlists téléchargées, avec leurs pochettes et un lecteur intégré (lecture, suivant, précédent, aléatoire, répétition, volume), une recherche dans tous les titres et la suppression d'une playlist.
 Les playlists téléchargées avec une ancienne version peuvent récupérer leurs pochettes manquantes avec **Ajouter les pochettes**.
+
+### 🎚️ Volume, paroles et favoris
+- **Volume et paroles** (bouton de la Bibliothèque) : chaque titre est analysé pour être joué au même niveau sonore (tags ReplayGain), et ses paroles synchronisées sont cherchées sur [LRCLIB](https://lrclib.net). Les nouveaux téléchargements sont traités automatiquement. Le volume normalisé se désactive dans les Paramètres.
+- **Paroles** : onglet à côté de la file d'attente, qui suit la chanson ; un clic sur une ligne y saute.
+- **Favoris et écoutes** : le cœur du lecteur marque un titre ; les écoutes sont comptées. Tout est partagé entre le PC, les téléphones Android et le lecteur web.
+- **Playlists intelligentes** : Favoris, Les plus écoutés, Ajoutés récemment (30 jours) et À redécouvrir (titres oubliés, renouvelés chaque jour).
 
 ### 📱 Synchro téléphone (serveur Wi-Fi intégré)
 - L'app Android détecte l'ordinateur automatiquement sur le même Wi-Fi.

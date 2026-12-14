@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'sync_service.dart';
 
 // ── Modèles ───────────────────────────────────────────────────────────────────
 
@@ -26,6 +28,16 @@ class Track {
   String? pcPlaylist;
   String? file;
 
+  /// Volume normalisé (tags ReplayGain mesurés par le PC) : gain en dB et crête.
+  double? gain;
+  double? peak;
+
+  /// Paroles : chemin du fichier .lrc sur le téléphone, ou adresse http://.
+  String? lyrics;
+
+  /// Date d'ajout dans la bibliothèque du PC (ms), pour « Ajoutés récemment ».
+  int? added;
+
   Track({
     required this.name,
     required this.path,
@@ -36,9 +48,17 @@ class Track {
     this.cover,
     this.pcPlaylist,
     this.file,
+    this.gain,
+    this.peak,
+    this.lyrics,
+    this.added,
   });
 
   bool get isRemote => path.startsWith('http');
+
+  /// Identifiant commun à tous les appareils (« playlist du PC/fichier ») pour
+  /// les favoris et les écoutes ; null pour un titre d'origine inconnue.
+  String? get statsKey => pcPlaylist != null && file != null ? '$pcPlaylist/$file' : null;
 
   /// Titre à afficher : le tag du MP3, sinon le nom du fichier nettoyé
   /// (« 03 - Titre - Artiste » → « Titre - Artiste »).
@@ -65,6 +85,10 @@ class Track {
         if (cover != null) 'cover': cover,
         if (pcPlaylist != null) 'pcPlaylist': pcPlaylist,
         if (file != null) 'file': file,
+        if (gain != null) 'gain': gain,
+        if (peak != null) 'peak': peak,
+        if (lyrics != null) 'lyrics': lyrics,
+        if (added != null) 'added': added,
       };
 
   factory Track.fromJson(Map<String, dynamic> j) {
@@ -81,6 +105,10 @@ class Track {
       cover: j['cover'] as String?,
       pcPlaylist: j['pcPlaylist'] as String? ?? (parts.length >= 2 ? parts[parts.length - 2] : null),
       file: j['file'] as String? ?? parts.last,
+      gain: (j['gain'] as num?)?.toDouble(),
+      peak: (j['peak'] as num?)?.toDouble(),
+      lyrics: j['lyrics'] as String?,
+      added: (j['added'] as num?)?.toInt(),
     );
   }
 }
@@ -96,7 +124,10 @@ class Playlist {
   /// les remet pas.
   final Set<String> excluded;
 
-  Playlist({required this.name, required this.tracks, this.pcName, Set<String>? excluded})
+  /// Playlist intelligente (« smart:fav »…), calculée et jamais enregistrée.
+  final String? smartId;
+
+  Playlist({required this.name, required this.tracks, this.pcName, Set<String>? excluded, this.smartId})
       : excluded = excluded ?? {};
 
   bool get isFromPc => pcName != null;
@@ -141,6 +172,29 @@ class Playlist {
 }
 
 enum LoopMode { off, all, one }
+
+/// Favori et écoutes d'un titre. [myPlays] : écoutes sur ce téléphone (envoyées
+/// au PC) ; [plays] : total de tous les appareils, connu à la dernière synchro.
+class TrackStats {
+  bool fav;
+  int favAt; // date du dernier changement de favori (ms) : la plus récente l'emporte
+  int myPlays;
+  int plays;
+  int last; // dernière écoute (ms)
+
+  TrackStats({this.fav = false, this.favAt = 0, this.myPlays = 0, this.plays = 0, this.last = 0});
+
+  Map<String, dynamic> toJson() =>
+      {'fav': fav, 'favAt': favAt, 'myPlays': myPlays, 'plays': plays, 'last': last};
+
+  factory TrackStats.fromJson(Map<String, dynamic> j) => TrackStats(
+        fav: j['fav'] as bool? ?? false,
+        favAt: (j['favAt'] as num?)?.toInt() ?? 0,
+        myPlays: (j['myPlays'] as num?)?.toInt() ?? 0,
+        plays: (j['plays'] as num?)?.toInt() ?? 0,
+        last: (j['last'] as num?)?.toInt() ?? 0,
+      );
+}
 
 // ── Service ───────────────────────────────────────────────────────────────────
 
@@ -191,12 +245,148 @@ class MusicService extends ChangeNotifier {
     _init();
   }
 
+  // ── Volume normalisé ─────────────────────────────────────────────────────
+  // Tags ReplayGain (référence -18 LUFS) + 4 dB de préampli, comme sur le PC.
+  // Titre pas encore analysé : -9 dB, valeur typique d'un morceau récent.
+  static const _normalizeKey = 'normalize';
+  bool _normalize = true;
+  bool get normalize => _normalize;
+
+  Future<void> setNormalize(bool on) async {
+    _normalize = on;
+    (await SharedPreferences.getInstance()).setBool(_normalizeKey, on);
+    await _applyVolume(currentTrack);
+    notifyListeners();
+  }
+
+  double volumeFor(Track? t) {
+    if (!_normalize || t == null) return 1;
+    var f = pow(10, ((t.gain ?? -9) + 4) / 20).toDouble();
+    if (t.peak != null && t.peak! > 0) f = min(f, 1 / t.peak!);
+    return min(1, f);
+  }
+
+  Future<void> _applyVolume(Track? t) async {
+    try {
+      await _player.setVolume(volumeFor(t));
+    } catch (_) {}
+  }
+
+  // ── Favoris et écoutes ───────────────────────────────────────────────────
+
+  Map<String, TrackStats> _stats = {};
+  String deviceId = '';
+  bool _counted = false; // écoute du titre en cours déjà comptée
+
+  /// Fichier hors du dossier de musique : le nettoyage ne le touche pas.
+  Future<File> get _statsFile async =>
+      File('${(await getApplicationDocumentsDirectory()).path}/stats.json');
+
+  Future<void> _loadStats() async {
+    final prefs = await SharedPreferences.getInstance();
+    deviceId = prefs.getString('device_id') ?? '';
+    if (deviceId.isEmpty) {
+      deviceId = 'android-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_rand.nextInt(1 << 30).toRadixString(36)}';
+      await prefs.setString('device_id', deviceId);
+    }
+    try {
+      final f = await _statsFile;
+      if (await f.exists()) {
+        final m = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+        _stats = m.map((k, v) => MapEntry(k, TrackStats.fromJson(v as Map<String, dynamic>)));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveStats() async {
+    try {
+      final f = await _statsFile;
+      await f.writeAsString(jsonEncode(_stats.map((k, v) => MapEntry(k, v.toJson()))));
+    } catch (_) {}
+  }
+
+  Timer? _pushTimer;
+
+  /// Envoie les changements au dernier PC connu quelques secondes plus tard
+  /// (regroupés) ; s'il n'est pas joignable, ce sera à la prochaine synchro.
+  void _pushStatsSoon() {
+    _pushTimer?.cancel();
+    _pushTimer = Timer(const Duration(seconds: 3), () async {
+      final host = await SyncService.lastHost();
+      if (host == null) return;
+      final sync = SyncService();
+      try {
+        await sync.syncStats(host, this);
+      } finally {
+        sync.close();
+      }
+    });
+  }
+
+  TrackStats? statsOf(Track t) => t.statsKey == null ? null : _stats[t.statsKey];
+  bool isFav(Track t) => statsOf(t)?.fav ?? false;
+  int playsOf(Track t) => statsOf(t)?.plays ?? 0;
+
+  Future<void> toggleFav(Track t) async {
+    final key = t.statsKey;
+    if (key == null) return;
+    final s = _stats.putIfAbsent(key, TrackStats.new);
+    s.fav = !s.fav;
+    s.favAt = DateTime.now().millisecondsSinceEpoch;
+    notifyListeners();
+    await _saveStats();
+    _pushStatsSoon();
+  }
+
+  /// Une écoute compte quand la moitié du titre (ou 4 minutes) a été jouée.
+  void _maybeCountPlay() {
+    final t = currentTrack;
+    if (_counted || t == null || _duration.inMilliseconds <= 0) return;
+    final threshold = min(_duration.inMilliseconds ~/ 2, 240000);
+    if (_position.inMilliseconds < threshold) return;
+    _counted = true;
+    final key = t.statsKey;
+    if (key == null) return;
+    final s = _stats.putIfAbsent(key, TrackStats.new);
+    s.myPlays++;
+    s.plays++;
+    s.last = DateTime.now().millisecondsSinceEpoch;
+    _saveStats();
+    _pushStatsSoon();
+  }
+
+  /// Données à envoyer au PC : favoris et compteur de ce téléphone.
+  Map<String, dynamic> statsPayload() => _stats.map((k, s) =>
+      MapEntry(k, {'fav': s.fav, 'favAt': s.favAt, 'plays': s.myPlays, 'last': s.last}));
+
+  /// Résultat de la fusion faite par le PC (tous appareils confondus).
+  Future<void> applyRemoteStats(Map<String, dynamic> remote) async {
+    remote.forEach((key, v) {
+      final r = v as Map<String, dynamic>;
+      final s = _stats.putIfAbsent(key, TrackStats.new);
+      final favAt = (r['favAt'] as num?)?.toInt() ?? 0;
+      if (favAt >= s.favAt) {
+        s.fav = r['fav'] as bool? ?? false;
+        s.favAt = favAt;
+      }
+      s.plays = max(s.myPlays, (r['plays'] as num?)?.toInt() ?? 0);
+      s.last = max(s.last, (r['last'] as num?)?.toInt() ?? 0);
+    });
+    // Rien d'utile à garder pour un titre jamais écouté ni aimé.
+    _stats.removeWhere((_, s) => !s.fav && s.plays == 0 && s.myPlays == 0 && s.favAt == 0);
+    notifyListeners();
+    await _saveStats();
+  }
+
   Future<void> _init() async {
+    _normalize = (await SharedPreferences.getInstance()).getBool(_normalizeKey) ?? true;
+    await _loadStats();
     await _loadPlaylists();
     // Rattrape les fichiers devenus inutiles lors des utilisations précédentes.
     Future.delayed(const Duration(seconds: 20), collectGarbage);
     _player.onPositionChanged.listen((p) {
       _position = p;
+      _maybeCountPlay();
       notifyListeners();
     });
     _player.onDurationChanged.listen((d) {
@@ -342,6 +532,7 @@ class MusicService extends ChangeNotifier {
     final now = DateTime.now();
     _trash[t.path] = now;
     if (t.cover != null) _trash[t.cover!] = now;
+    if (t.lyrics != null) _trash[t.lyrics!] = now;
     if (pl.isFromPc && t.pcPlaylist == pl.pcName && t.file != null) pl.excluded.add(t.file!);
     if (playingIt) {
       await _player.stop();
@@ -357,6 +548,7 @@ class MusicService extends ChangeNotifier {
   Future<void> undoRemove(Playlist pl, int index, Track t) async {
     _trash.remove(t.path);
     if (t.cover != null) _trash.remove(t.cover);
+    if (t.lyrics != null) _trash.remove(t.lyrics);
     pl.tracks.insert(index.clamp(0, pl.tracks.length), t);
     if (t.pcPlaylist == pl.pcName && t.file != null) pl.excluded.remove(t.file);
     _remapOrder(pl);
@@ -400,6 +592,7 @@ class MusicService extends ChangeNotifier {
       for (final t in p.tracks) {
         keep.add(t.path);
         if (t.cover != null) keep.add(t.cover!);
+        if (t.lyrics != null) keep.add(t.lyrics!);
       }
     }
     final cur = currentTrack;
@@ -485,11 +678,13 @@ class MusicService extends ChangeNotifier {
     final track = currentTrack;
     if (track == null) return;
     _lastPath = track.path;
+    _counted = false;
     _position = Duration.zero;
     _duration = Duration(milliseconds: ((track.duration ?? 0) * 1000).round());
     notifyListeners();
     // URI file:// : évite les soucis de DeviceFileSource sur Android 9.
-    await _player.play(UrlSource(track.isRemote ? track.path : 'file://${track.path}'));
+    await _player.play(UrlSource(track.isRemote ? track.path : 'file://${track.path}'),
+        volume: volumeFor(track));
   }
 
   Future<void> playPause() async {
@@ -567,6 +762,7 @@ class MusicService extends ChangeNotifier {
   @override
   void dispose() {
     _gcTimer?.cancel();
+    _pushTimer?.cancel();
     _player.dispose();
     super.dispose();
   }

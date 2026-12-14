@@ -4,7 +4,7 @@
 
 ## Téléchargement
 
-Dernière version : **v3.1.0**  
+Dernière version : **v3.2.0**  
 **[⬇ Télécharger l'APK](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.apk)**
 
 > Android 8.0 ou supérieur requis. Rosewax doit aussi être installé sur le PC ([Rosewax.exe](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.exe)).
@@ -24,6 +24,12 @@ Dernière version : **v3.1.0**
 - Lecteur plein écran : lecture aléatoire, répétition (playlist ou titre), glisser sur la pochette pour changer de titre
 - Mini-lecteur en bas de l'écran
 - Lecture **100 % hors ligne** une fois les titres copiés
+
+**Volume, paroles et favoris** (préparés par Rosewax sur le PC)
+- **Volume normalisé** : tous les titres au même niveau sonore (désactivable dans les Réglages)
+- **Paroles synchronisées** : bouton du lecteur, la ligne en cours est surlignée ; toucher une ligne y saute. Copiées avec les titres, elles marchent hors ligne
+- **Favoris** (cœur du lecteur) et **compteur d'écoutes**, partagés avec le PC et les autres appareils à chaque connexion
+- **Playlists intelligentes** en haut de la Bibliothèque : Favoris, Les plus écoutés, Ajoutés récemment, À redécouvrir
 
 **Gestion des playlists** (les modifications restent sur le téléphone, le PC n'est pas touché)
 - Crée tes propres playlists (bouton **+** de la Bibliothèque), renomme-les, supprime-les

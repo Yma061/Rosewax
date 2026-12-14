@@ -39,6 +39,8 @@ Récupère tes playlists Spotify, Deezer, Apple Music, SoundCloud ou YouTube en 
 - **Gain de place** : qualité réduite au choix (128 ou 96 kbps, environ un tiers ou moitié de place en moins), place nécessaire et place libre affichées avant la synchro
 - **Écoute sans télécharger** : joue une playlist du PC en Wi-Fi, sans rien copier
 - **Lecteur** : plein écran, lecture aléatoire, répétition, mini-lecteur
+- **Favoris et playlists intelligentes** : aime un titre sur le PC, le téléphone ou le lecteur web ; Favoris, Les plus écoutés, Ajoutés récemment et À redécouvrir se remplissent tout seuls
+- **Volume normalisé et paroles synchronisées**, préparés par le PC
 - Lecture **100% hors-ligne** une fois copié, thème clair / sombre, français / anglais
 
 ---

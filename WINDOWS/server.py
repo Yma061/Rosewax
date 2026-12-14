@@ -18,8 +18,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
+import enrich  # noqa: E402
+import stats  # noqa: E402
 from jobs import MUSIC_DIR  # noqa: E402  (~/Rosewax, avec reprise de l'ancien dossier)
 PORT = 8888
+stats.init(MUSIC_DIR)
 
 if getattr(sys, "frozen", False):
     _BASE_DIR = Path(sys._MEIPASS)
@@ -81,9 +84,11 @@ _meta_cache: dict[tuple, dict] = {}
 
 def _track_meta(f: Path, stat) -> dict:
     """Tags du MP3 (titre, artiste, album, durée, pochette), mis en cache."""
-    key = (str(f), stat.st_mtime, stat.st_size)
+    lrc = f.with_suffix(".lrc")
+    key = (str(f), stat.st_mtime, stat.st_size, lrc.exists() and lrc.stat().st_mtime)
     if key not in _meta_cache:
-        meta = {"title": None, "artist": None, "album": None, "duration": None, "cover": False}
+        meta = {"title": None, "artist": None, "album": None, "duration": None, "cover": False,
+                "gain": None, "peak": None, "lyrics": "todo"}
         try:
             from mutagen.mp3 import MP3
             audio = MP3(str(f))
@@ -91,7 +96,9 @@ def _track_meta(f: Path, stat) -> dict:
             tags = audio.tags or {}
             text = lambda k: str(tags[k].text[0]) if k in tags and tags[k].text else None  # noqa: E731
             meta.update(title=text("TIT2"), artist=text("TPE1"), album=text("TALB"),
-                        cover=any(k.startswith("APIC") for k in tags.keys()))
+                        cover=any(k.startswith("APIC") for k in tags.keys()),
+                        gain=enrich.read_gain(tags), peak=enrich.read_peak(tags),
+                        lyrics=enrich.lyrics_state(f, tags))
         except Exception:
             pass
         _meta_cache[key] = meta
@@ -100,6 +107,9 @@ def _track_meta(f: Path, stat) -> dict:
 
 @app.get("/api/library")
 def get_library():
+    """Playlists du PC, avec pour chaque titre ses tags, son volume, ses paroles,
+    sa date d'ajout et ses statistiques (favori, écoutes)."""
+    all_stats = stats.all_summaries()
     playlists = []
     for pl_dir in sorted(MUSIC_DIR.iterdir()):
         if not pl_dir.is_dir():
@@ -107,8 +117,11 @@ def get_library():
         tracks = []
         for f in sorted(pl_dir.glob("*.mp3")):
             stat = f.stat()
+            st = all_stats.get(f"{pl_dir.name}/{f.name}", {})
             tracks.append({"name": f.stem, "file": f.name, "size": stat.st_size,
-                           **_track_meta(f, stat)})
+                           "added": int(stat.st_ctime * 1000),  # création (Windows) : yt-dlp met la date de la vidéo en modification
+                           "fav": st.get("fav", False), "plays": st.get("plays", 0),
+                           "last": st.get("last", 0), **_track_meta(f, stat)})
         if tracks:
             playlists.append({"name": pl_dir.name, "tracks": tracks})
     return playlists
@@ -184,6 +197,50 @@ def track_cover(playlist: str, filename: str):
         raise HTTPException(status_code=404, detail="Pas de pochette")
     return Response(content=apic.data, media_type=apic.mime or "image/jpeg",
                     headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/api/lyrics/{playlist}/{filename}")
+def track_lyrics(playlist: str, filename: str):
+    """Paroles du titre (fichier .lrc à côté du MP3), synchronisées ou non."""
+    path = _inside_music_dir(playlist, filename).with_suffix(".lrc")
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Pas de paroles")
+    return Response(content=path.read_text(encoding="utf-8", errors="replace"),
+                    media_type="text/plain; charset=utf-8")
+
+
+# ── Favoris et écoutes ────────────────────────────────────────────────────────
+# Accessibles depuis le Wi-Fi : l'app Android et le lecteur web les utilisent.
+
+class PlayEvent(BaseModel):
+    key: str            # « playlist/fichier »
+    device: str = stats.PC_DEVICE
+
+
+class FavEvent(BaseModel):
+    key: str
+    fav: bool
+
+
+class StatsSync(BaseModel):
+    device: str
+    stats: dict = {}
+
+
+@app.post("/api/stats/play")
+def stats_play(ev: PlayEvent):
+    return stats.add_play(ev.key[:600], ev.device[:64] or stats.PC_DEVICE)
+
+
+@app.post("/api/stats/fav")
+def stats_fav(ev: FavEvent):
+    return stats.set_fav(ev.key[:600], ev.fav)
+
+
+@app.post("/api/stats/sync")
+def stats_sync(req: StatsSync):
+    """Fusion avec les données d'un téléphone ; renvoie l'état de tous les titres."""
+    return stats.merge(req.device, req.stats)
 
 
 @app.delete("/api/library/{playlist_name}", dependencies=_desktop)
@@ -355,6 +412,15 @@ def fetch_covers(playlist_name: str):
     if not folder.is_dir():
         raise HTTPException(status_code=404, detail="Playlist introuvable.")
     return _start(jobs.start_covers_job, folder)
+
+
+@app.post("/api/library/{playlist_name}/enrich", dependencies=_desktop)
+def enrich_playlist(playlist_name: str):
+    """Volume normalisé et paroles pour les titres d'une playlist qui n'en ont pas."""
+    folder = _inside_music_dir(playlist_name)
+    if not folder.is_dir():
+        raise HTTPException(status_code=404, detail="Playlist introuvable.")
+    return _start(jobs.start_enrich_job, folder)
 
 
 class OpenRequest(BaseModel):

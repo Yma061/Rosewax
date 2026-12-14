@@ -8,7 +8,7 @@ import '../theme/theme_provider.dart';
 import '../services/quality_service.dart';
 import 'onboarding_page.dart';
 
-const kAppVersion = '3.1.0';
+const kAppVersion = '3.2.0';
 const kSiteUrl = 'https://rosewax.fr';
 const kGithubUrl = 'https://github.com/Yma061/Rosewax';
 
@@ -53,6 +53,16 @@ class SettingsPage extends StatelessWidget {
                 selected: {loc.lang},
                 onSelectionChanged: (s) => loc.setLang(s.first),
               ),
+            ),
+          ]),
+
+          _Section(title: loc.t('settings_sound'), children: [
+            SwitchListTile(
+              secondary: const Icon(Icons.equalizer_rounded),
+              title: Text(loc.t('normalize')),
+              subtitle: Text(loc.t('normalize_sub')),
+              value: music.normalize,
+              onChanged: music.setNormalize,
             ),
           ]),
 

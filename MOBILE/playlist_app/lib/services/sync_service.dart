@@ -24,6 +24,12 @@ class RemoteTrack {
   final String? title, artist, album;
   final double? duration;
   final bool cover;
+  final double? gain, peak;
+  final int? added; // date d'ajout sur le PC (ms)
+
+  /// « synced », « plain » (paroles disponibles), « none » ou « todo ».
+  final String lyrics;
+  bool get hasLyrics => lyrics == 'synced' || lyrics == 'plain';
 
   RemoteTrack({
     required this.name,
@@ -34,6 +40,10 @@ class RemoteTrack {
     this.album,
     this.duration,
     this.cover = false,
+    this.gain,
+    this.peak,
+    this.lyrics = 'todo',
+    this.added,
   });
 
   factory RemoteTrack.fromJson(Map<String, dynamic> j) => RemoteTrack(
@@ -45,6 +55,10 @@ class RemoteTrack {
         album: j['album'] as String?,
         duration: (j['duration'] as num?)?.toDouble(),
         cover: j['cover'] as bool? ?? false,
+        gain: (j['gain'] as num?)?.toDouble(),
+        peak: (j['peak'] as num?)?.toDouble(),
+        lyrics: j['lyrics'] as String? ?? 'todo',
+        added: (j['added'] as num?)?.toInt(),
       );
 
   /// Taille sur le téléphone à la qualité [kbps] (0 : fichier d'origine).
@@ -138,6 +152,20 @@ class SyncService {
     return list.map((e) => RemotePlaylist.fromJson(e as Map<String, dynamic>)).toList();
   }
 
+  /// Envoie au PC les favoris et écoutes du téléphone, et récupère ceux de
+  /// tous les appareils. Sans effet (silencieux) si le PC est trop ancien.
+  Future<void> syncStats(String host, MusicService music) async {
+    try {
+      final resp = await _client
+          .post(Uri.parse('http://$host/api/stats/sync'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({'device': music.deviceId, 'stats': music.statsPayload()}))
+          .timeout(const Duration(seconds: 10));
+      if (resp.statusCode != 200) return;
+      await music.applyRemoteStats(jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>);
+    } catch (_) {}
+  }
+
   static String _enc(String s) => Uri.encodeComponent(s);
 
   static String trackUrl(String host, String playlist, String file, {int kbps = 0}) =>
@@ -145,6 +173,13 @@ class SyncService {
 
   static String coverUrl(String host, String playlist, String file) =>
       'http://$host/api/cover/${_enc(playlist)}/${_enc(file)}';
+
+  static String lyricsUrl(String host, String playlist, String file) =>
+      'http://$host/api/lyrics/${_enc(playlist)}/${_enc(file)}';
+
+  /// Fichier .lrc à côté du MP3 sur le téléphone.
+  static String lyricsPath(String mp3Path) =>
+      '${mp3Path.replaceFirst(RegExp(r'\.mp3$', caseSensitive: false), '')}.lrc';
 
   /// Chemin local d'un titre : `music/<playlist du PC>/<fichier>`.
   static String localPath(Directory musicDir, String pcPlaylist, String file) =>
@@ -165,6 +200,10 @@ class SyncService {
               cover: t.cover ? coverUrl(host, pl.name, t.file) : null,
               pcPlaylist: pl.name,
               file: t.file,
+              gain: t.gain,
+              peak: t.peak,
+              lyrics: t.hasLyrics ? lyricsUrl(host, pl.name, t.file) : null,
+              added: t.added,
             ),
         ],
       );
@@ -207,8 +246,9 @@ class SyncService {
 
       final path = localPath(root, remote.name, t.file);
       final coverFile = '${coverDir.path}/${t.file}.jpg';
+      final lyricsFile = lyricsPath(path);
       final file = File(path);
-      music.pending.addAll([path, coverFile]);
+      music.pending.addAll([path, coverFile, lyricsFile]);
       try {
         // Les téléchargements passent par un fichier .part renommé à la fin :
         // un fichier présent est forcément complet.
@@ -230,6 +270,18 @@ class SyncService {
           if (await c.exists()) coverPath = c.path;
         }
 
+        // Paroles : aussi pour un titre déjà copié (analysé depuis sur le PC).
+        String? lyricsLocal;
+        if (t.hasLyrics) {
+          final l = File(lyricsFile);
+          if (!await l.exists()) {
+            try {
+              await _download(lyricsUrl(host, remote.name, t.file), l);
+            } catch (_) {}
+          }
+          if (await l.exists()) lyricsLocal = l.path;
+        }
+
         await music.upsertTrack(
           target,
           Track(
@@ -242,6 +294,10 @@ class SyncService {
             cover: coverPath,
             pcPlaylist: remote.name,
             file: t.file,
+            gain: t.gain,
+            peak: t.peak,
+            lyrics: lyricsLocal,
+            added: t.added,
           ),
           persist: false,
         );
@@ -249,7 +305,7 @@ class SyncService {
         failed++;
         yield SyncProgress(i + 1, total, t.name, failed: true);
       } finally {
-        music.pending.removeAll([path, coverFile]);
+        music.pending.removeAll([path, coverFile, lyricsFile]);
       }
     }
 

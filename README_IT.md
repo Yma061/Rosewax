@@ -39,6 +39,8 @@ Scarica le tue playlist di Spotify, Deezer, Apple Music, SoundCloud o YouTube in
 - **Risparmio di spazio**: qualità ridotta a scelta (128 o 96 kbps, da circa un terzo alla metà di spazio in meno), spazio necessario e spazio libero mostrati prima della sincronizzazione
 - **Ascolto senza download**: riproduci una playlist del PC via Wi-Fi, senza copiare nulla
 - **Lettore**: schermo intero, riproduzione casuale, ripetizione, mini-lettore
+- **Preferiti e playlist intelligenti**: metti un brano tra i preferiti sul PC, sul telefono o nel lettore web; Preferiti, Più ascoltati, Aggiunti di recente e Da riscoprire si riempiono da soli
+- **Volume normalizzato e testi sincronizzati**, preparati dal PC
 - Riproduzione **100% offline** una volta copiato, tema chiaro / scuro, francese / inglese
 
 ---

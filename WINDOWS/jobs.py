@@ -350,6 +350,7 @@ def _run_mp3(job: Job):
 
         if mp3.exists():
             _tag_mp3(mp3, item, job.name)
+            _enrich_quietly(mp3, job)
             job.mark(i, "ok")
             job.log(f"OK : {label}")
         else:
@@ -493,6 +494,75 @@ def start_covers_job(folder: Path) -> Job:
         ok = sum(t["state"] == "ok" for t in job.tracks)
         failed = sum(t["state"] == "fail" for t in job.tracks)
         job.message = f"{ok} pochette(s) ajoutée(s)" + (f", {failed} introuvable(s)" if failed else "")
+        job.log(job.message)
+
+    return _launch(job, run)
+
+
+# ── Volume normalisé et paroles ───────────────────────────────────────────────
+
+def _enrich_quietly(mp3: Path, job: Job):
+    """Volume et paroles d'un titre qui vient d'être téléchargé (sans bloquer en cas d'échec)."""
+    import enrich
+    try:
+        done = enrich.enrich(mp3, _ffmpeg_exe())
+        if done["lyrics"] in ("synced", "plain"):
+            job.log(f"Paroles trouvées : {mp3.stem}")
+    except Exception as e:
+        job.log(f"Volume / paroles impossibles pour « {mp3.stem} » : {e}")
+
+
+def tracks_to_enrich(folder: Path) -> list[Path]:
+    import enrich
+    return [f for f in sorted(folder.glob("*.mp3")) if enrich.needs_work(f)]
+
+
+def start_enrich_job(folder: Path) -> Job:
+    """Analyse le volume et cherche les paroles des titres d'une playlist qui n'en ont pas."""
+    from concurrent.futures import ThreadPoolExecutor
+    import enrich
+    files = tracks_to_enrich(folder)
+    if not files:
+        raise ValueError("Tous les titres de cette playlist sont déjà analysés.")
+    job = Job("enrich", "library", folder.name)
+    job.folder = str(folder)
+    job.set_items([{"query": f.stem, "file": f.name} for f in files])
+    job.status = "running"
+    job.log(f"{len(files)} titre(s) à analyser dans « {folder.name} ».")
+    ffmpeg = _ffmpeg_exe()
+
+    def one(i: int):
+        job.check_stop()
+        f = folder / job.items[i]["file"]
+        label = job.tracks[i]["label"]
+        job.mark(i, "run")
+        try:
+            done = enrich.enrich(f, ffmpeg)
+        except Exception as e:  # fichier en cours de lecture, protégé…
+            job.mark(i, "fail", "fichier non modifiable")
+            job.log(f"Échec : {label} ({e})")
+            return
+        lyr = {"synced": "paroles synchronisées", "plain": "paroles", "none": "sans paroles",
+               "todo": "paroles : réseau indisponible"}[done["lyrics"]]
+        if done["gain"]:
+            job.mark(i, "ok", lyr)
+        else:
+            job.mark(i, "fail", "volume non mesuré")
+        job.log(f"{label} : {'volume OK' if done['gain'] else 'volume non mesuré'}, {lyr}")
+
+    def run(job: Job):
+        # 3 titres à la fois : l'analyse du volume occupe surtout le processeur.
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for fut in [pool.submit(one, i) for i in range(len(job.items))]:
+                try:
+                    fut.result()
+                except StopRequested:
+                    pool.shutdown(cancel_futures=True)
+                    raise
+        ok = sum(t["state"] == "ok" for t in job.tracks)
+        lyrics = sum(t.get("note", "").startswith("paroles") and "réseau" not in t.get("note", "")
+                     for t in job.tracks)
+        job.message = f"{ok} titre(s) analysé(s), paroles trouvées pour {lyrics}"
         job.log(job.message)
 
     return _launch(job, run)

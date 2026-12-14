@@ -93,6 +93,8 @@ class _SyncPageState extends State<SyncPage> {
       final playlists = await _sync.fetchLibrary(host);
       if (!mounted) return true;
       await SyncService.saveHost(host);
+      if (!mounted) return true;
+      _sync.syncStats(host, context.read<MusicService>()); // en arrière-plan
       _host = host;
       _remote = playlists;
       _selected.removeWhere((n) => !playlists.any((p) => p.name == n));

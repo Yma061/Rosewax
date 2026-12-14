@@ -6,7 +6,7 @@ A Windows GUI application to download and manage music playlists, with a built-i
 
 ## Download
 
-Latest version: **v3.1.0**  
+Latest version: **v3.2.0**  
 **[⬇ Download Rosewax.exe](https://github.com/Yma061/Rosewax/releases/latest/download/Rosewax.exe)**
 
 > Windows only — no installation required, just double-click to launch.
@@ -47,6 +47,12 @@ Drop an `.xlsx` file: pick the sheet, the column and the first row, then downloa
 ### 🎧 Library and player
 All downloaded playlists, with cover art and a built-in player (play, next, previous, shuffle, repeat, volume), a search across all tracks and playlist deletion.
 Playlists downloaded with an older version can get their missing cover art with **Add cover art**.
+
+### 🎚️ Volume, lyrics and favorites
+- **Volume & lyrics** (Library button): each track is analysed so that every track plays at the same loudness (ReplayGain tags), and its synced lyrics are looked up on [LRCLIB](https://lrclib.net). New downloads are processed automatically. Normalized volume can be turned off in Settings.
+- **Lyrics**: a tab next to the queue that follows the song; click a line to jump to it.
+- **Favorites and plays**: the heart in the player marks a track; plays are counted. Everything is shared between the PC, Android phones and the web player.
+- **Smart playlists**: Favorites, Most played, Recently added (30 days) and Rediscover (forgotten tracks, refreshed every day).
 
 ### 📱 Phone sync (built-in Wi-Fi server)
 - The Android app finds the computer automatically on the same Wi-Fi.

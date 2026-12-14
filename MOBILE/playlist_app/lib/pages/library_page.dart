@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../services/music_service.dart';
 import '../services/shell_controller.dart';
+import '../services/smart_playlists.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/dialogs.dart';
 import 'library_detail_page.dart';
+import 'smart_playlist_page.dart';
 
 class LibraryPage extends StatelessWidget {
   const LibraryPage({super.key});
@@ -16,6 +18,7 @@ class LibraryPage extends StatelessWidget {
     final loc = context.watch<AppLocalizations>();
     final music = context.watch<MusicService>();
     final playlists = music.playlists;
+    final smart = music.loaded ? smartPlaylists(music, smartNames(loc)) : const <Playlist>[];
 
     return SafeArea(
       bottom: false,
@@ -26,7 +29,23 @@ class LibraryPage extends StatelessWidget {
             const SliverFillRemaining(child: SizedBox.shrink())
           else if (playlists.isEmpty)
             SliverFillRemaining(hasScrollBody: false, child: _Empty(loc: loc))
-          else
+          else ...[
+            if (smart.isNotEmpty) ...[
+              SliverToBoxAdapter(child: _GroupTitle(loc.t('smart_group'))),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 178,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: smart.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 14),
+                    itemBuilder: (context, i) => _SmartCard(playlist: smart[i]),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(child: _GroupTitle(loc.t('smart_group_pl'))),
+            ],
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               sliver: SliverGrid(
@@ -42,6 +61,7 @@ class LibraryPage extends StatelessWidget {
                 ),
               ),
             ),
+          ],
         ],
       ),
     );
@@ -87,6 +107,47 @@ class _Header extends StatelessWidget {
           onPressed: () => createPlaylistFlow(context),
         ),
       ]),
+    );
+  }
+}
+
+class _GroupTitle extends StatelessWidget {
+  final String text;
+  const _GroupTitle(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+        child: Text(text.toUpperCase(),
+            style: TextStyle(
+                fontSize: 11.5, letterSpacing: 1.3, fontWeight: FontWeight.w700, color: context.muted)),
+      );
+}
+
+/// Carte d'une playlist intelligente (rangée qui défile en haut).
+class _SmartCard extends StatelessWidget {
+  final Playlist playlist;
+  const _SmartCard({required this.playlist});
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.watch<AppLocalizations>();
+    final id = playlist.smartId!;
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SmartPlaylistPage(id: id))),
+      child: SizedBox(
+        width: 124,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Hero(tag: 'smart-$id', child: SmartArt(id: id, size: 124)),
+          const SizedBox(height: 8),
+          Text(playlist.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+          Text(loc.plural('tracks', playlist.tracks.length),
+              style: TextStyle(color: context.muted, fontSize: 12)),
+        ]),
+      ),
     );
   }
 }
