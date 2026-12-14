@@ -50,9 +50,9 @@ Playlists downloaded with an older version can get their missing cover art with 
 
 ### 📱 Phone sync (built-in Wi-Fi server)
 - The Android app finds the computer automatically on the same Wi-Fi.
-- The Sync screen shows the computer's address and a QR code that opens the web player on the phone (the phone must be on Wi-Fi, not on 4G/5G).
+- The Sync screen shows the computer's address and a QR code that opens the web player on the phone (the phone must be on Wi-Fi, not on 4G/5G). The web player is made for iPhone: cover art, search, shuffle, repeat and lock-screen controls. See [iPhone](../MOBILE/IOS/README.md) to also copy playlists to an iPhone.
 - The Android app can copy a lighter version of each track (128 or 96 kbps, converted on the fly by the computer) to save space on the phone, or play a playlist over Wi-Fi without copying anything.
-- Desktop commands (downloads, opening folders) are only accepted from the computer itself.
+- Desktop commands (downloads, deleting playlists, opening folders) are only accepted from the computer itself.
 
 ### 🌐 Languages
 Both apps are available in **English** and **French**.

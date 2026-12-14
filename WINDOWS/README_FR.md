@@ -48,9 +48,9 @@ Les playlists téléchargées avec une ancienne version peuvent récupérer leur
 
 ### 📱 Synchro téléphone (serveur Wi-Fi intégré)
 - L'app Android détecte l'ordinateur automatiquement sur le même Wi-Fi.
-- L'écran Synchro affiche l'adresse de l'ordinateur et un QR code qui ouvre le lecteur web sur le téléphone (le téléphone doit être sur le Wi-Fi, pas en 4G/5G).
+- L'écran Synchro affiche l'adresse de l'ordinateur et un QR code qui ouvre le lecteur web sur le téléphone (le téléphone doit être sur le Wi-Fi, pas en 4G/5G). Le lecteur web est pensé pour l'iPhone : pochettes, recherche, aléatoire, répétition et commandes sur l'écran verrouillé. Voir [iPhone](../MOBILE/IOS/README.md) pour copier aussi les playlists sur un iPhone.
 - L'app Android peut copier une version allégée de chaque titre (128 ou 96 kbps, convertie à la volée par l'ordinateur) pour gagner de la place sur le téléphone, ou écouter une playlist en Wi-Fi sans rien copier.
-- Les commandes de l'app de bureau (téléchargements, ouverture de dossiers) ne sont accessibles que depuis l'ordinateur lui-même.
+- Les commandes de l'app de bureau (téléchargements, suppression de playlists, ouverture de dossiers) ne sont accessibles que depuis l'ordinateur lui-même.
 
 ### 🌐 Langues
 Les deux apps existent en **français** et en **anglais**.
