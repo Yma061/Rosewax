@@ -14,8 +14,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 import enrich  # noqa: E402
@@ -49,18 +48,28 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Rosewax", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+
+
+@app.middleware("http")
+async def _refuse_other_sites(request: Request, call_next):
+    """Un site web ouvert dans le navigateur ne doit pas pouvoir commander
+    Rosewax : toute action doit venir de nos propres pages (même origine) ou
+    d'une application, qui n'envoie pas d'en-tête Origin."""
+    origin = request.headers.get("origin")
+    if origin and request.method not in ("GET", "HEAD", "OPTIONS"):
+        host = request.headers.get("host", "")
+        if origin.lower() != f"{request.url.scheme}://{host}".lower():
+            return JSONResponse({"detail": "Requête venant d'un autre site refusée."}, status_code=403)
+    return await call_next(request)
 
 
 def _local_only(request: Request):
     """Le serveur écoute tout le Wi-Fi (pour le téléphone) : les commandes de
     l'app de bureau ne sont acceptées que depuis cet ordinateur."""
     if not request.client or request.client.host not in ("127.0.0.1", "::1"):
+        raise HTTPException(status_code=403, detail="Réservé à l'application de bureau.")
+    # Un nom de domaine étranger peut pointer vers 127.0.0.1 (« DNS rebinding »).
+    if request.url.hostname not in ("127.0.0.1", "localhost", "::1"):
         raise HTTPException(status_code=403, detail="Réservé à l'application de bureau.")
 
 
@@ -431,8 +440,12 @@ class OpenRequest(BaseModel):
 def open_target(req: OpenRequest):
     """Ouvre le dossier de musique ou celui d'une playlist."""
     import os
-    path = (MUSIC_DIR / req.target).resolve() if req.target else MUSIC_DIR
-    if MUSIC_DIR.resolve() not in (path, *path.parents) or not path.exists():
+    # Le nom reçu sert seulement à choisir parmi les dossiers existants : il
+    # n'entre jamais dans le chemin, et un fichier ne peut pas être lancé.
+    path = MUSIC_DIR
+    if req.target:
+        path = next((d for d in MUSIC_DIR.iterdir() if d.is_dir() and d.name == req.target), None)
+    if path is None or not path.is_dir():
         raise HTTPException(status_code=404, detail="Dossier introuvable.")
     os.startfile(str(path))
     return {"ok": True}
