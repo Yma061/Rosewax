@@ -1,11 +1,29 @@
 version: 2
 
 updates:
+  # Windows app (Python)
   - package-ecosystem: "pip"
-    directory: "/"
+    directory: "/WINDOWS"
     schedule:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
+    # Minor and patch updates come together in a single pull request
+    groups:
+      python-minor:
+        update-types: ["minor", "patch"]
+
+  # Android app (Flutter)
+  - package-ecosystem: "pub"
+    directory: "/MOBILE/playlist_app"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+    groups:
+      flutter-minor:
+        update-types: ["minor", "patch"]
